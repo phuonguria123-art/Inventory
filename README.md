@@ -1,5 +1,7 @@
 # Inventory Management System
 
+[![Inventory Management CI](https://github.com/phuonguria123-art/Inventory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/phuonguria123-art/Inventory/actions/workflows/ci.yml)
+
 Inventory Management System là ứng dụng quản lý kho được xây dựng bằng ASP.NET Core và Angular. Hệ thống hỗ trợ quản lý sản phẩm, nhà cung cấp, kho hàng, tồn kho theo lô và vòng đời đơn mua hàng.
 
 Mục tiêu của dự án là mô phỏng các nghiệp vụ backend thường gặp trong hệ thống kho: nhập, xuất, chuyển kho, kiểm kê, giữ hàng, theo dõi lịch sử giao dịch và nhận hàng từ Purchase Order. Dự án tập trung nhiều hơn vào nghiệp vụ backend, tính nhất quán dữ liệu và phân quyền; Angular được sử dụng để hoàn thiện luồng sử dụng từ đầu đến cuối.
@@ -71,6 +73,56 @@ Mục tiêu của dự án là mô phỏng các nghiệp vụ backend thường 
 - Angular HTTP Interceptor
 - Route Guard và Permission Guard
 - `@openng/ngx-toastr`
+
+### DevOps và công cụ
+
+- Docker và Docker Compose
+- GitHub Actions CI
+- GitHub Container Registry (GHCR)
+- Git và GitHub
+- Swagger/OpenAPI
+
+## Continuous Integration
+
+Repository sử dụng GitHub Actions workflow tại `.github/workflows/ci.yml`. Workflow tự động chạy khi push lên `main`, tạo hoặc cập nhật pull request hướng tới `main`, và có thể được chạy thủ công bằng `workflow_dispatch`.
+
+Pipeline thực hiện ba nhóm kiểm tra:
+
+- **Backend:** cài .NET SDK 8, restore NuGet package, build solution ở cấu hình `Release`, khởi động SQL Server service container và chạy toàn bộ test, bao gồm nhóm relational integration test.
+- **Frontend:** cài Node.js 22, cài dependency bằng `npm ci` và build Angular ở cấu hình production.
+- **Docker:** sau khi backend và frontend thành công, dùng Docker Buildx để build thử image ASP.NET Core API và Angular SSR từ hai Dockerfile; Docker layer cache được lưu bằng GitHub Actions cache.
+
+Workflow CI chịu trách nhiệm kiểm tra build và test. Workflow `.github/workflows/publish-images.yml` được chạy thủ công bằng `workflow_dispatch` để build và phát hành image API/frontend lên GitHub Container Registry với tag `latest` và `sha-<commit>`. Ứng dụng chưa được tự động deploy lên môi trường public, vì vậy phạm vi hiện tại là **CI và phát hành container image**, chưa phải Continuous Deployment.
+
+Nhánh `main` được bảo vệ bằng ruleset yêu cầu Pull Request và các CI check bắt buộc phải thành công trước khi merge.
+
+## Container image trên GHCR
+
+Hai image của ứng dụng được phát hành tại GitHub Container Registry:
+
+```text
+ghcr.io/phuonguria123-art/inventory-api
+ghcr.io/phuonguria123-art/inventory-frontend
+```
+
+File `compose.deploy.yaml` dùng các image đã phát hành thay vì build lại source tại máy chạy. SQL Server và Redis tiếp tục sử dụng image chính thức từ Microsoft Container Registry và Docker Hub.
+
+Sau khi tạo `.env` từ `.env.example`, có thể pull và chạy thử toàn bộ hệ thống bằng:
+
+```cmd
+docker compose -f compose.deploy.yaml pull
+docker compose -f compose.deploy.yaml up -d
+docker compose -f compose.deploy.yaml ps
+```
+
+Mặc định Compose dùng tag `latest`. Có thể chỉ định tag theo commit để chạy lại đúng một phiên bản:
+
+```cmd
+set IMAGE_TAG=sha-COMMIT_SHA
+docker compose -f compose.deploy.yaml up -d
+```
+
+`compose.deploy.yaml` hiện được dùng để xác minh image GHCR trên môi trường local. Repository chưa tuyên bố có môi trường production hoặc URL public.
 
 ## Kiến trúc dự án
 
@@ -250,6 +302,10 @@ Sau khi đăng nhập, Angular tải profile chứa role và permission trước
 
 ## Yêu cầu môi trường
 
+Có thể chạy dự án trực tiếp bằng SDK/runtime cài trên máy hoặc chạy toàn bộ hạ tầng bằng Docker Compose.
+
+Khi chạy trực tiếp:
+
 - .NET SDK 8
 - SQL Server hoặc SQL Server Express
 - Redis tương thích Redis protocol (khuyến nghị để kiểm tra cache; API vẫn fallback về SQL Server khi Redis không chạy)
@@ -257,12 +313,17 @@ Sau khi đăng nhập, Angular tải profile chứa role và permission trước
 - npm
 - EF Core CLI (`dotnet-ef`) nếu chạy migration bằng command line
 
+Khi chạy bằng container:
+
+- Docker Desktop hoặc Docker Engine có Docker Compose
+- .NET SDK 8 và EF Core CLI trên host để áp dụng migration theo hướng dẫn hiện tại
+
 ## Cài đặt và chạy dự án
 
 ### 1. Clone repository
 
 ```cmd
-git clone <repository-url>
+git clone https://github.com/phuonguria123-art/Inventory.git InventoryManagement
 cd InventoryManagement
 ```
 
@@ -281,7 +342,7 @@ Cấu hình mặc định đang sử dụng:
 Issuer:  MyAwesomeApp
 Audience: MyawesomeAudience
 Frontend origin: http://localhost:4200
-Backend HTTPS: https://localhost:7081
+Backend chạy trực tiếp: https://localhost:7081
 Redis: 127.0.0.1:6379
 Reservation expiration interval: 5 phút
 ```
@@ -343,6 +404,55 @@ http://localhost:4200
 
 Nếu thay đổi port backend hoặc frontend, cần cập nhật Angular environment và `Cors:AllowedOrigins` tương ứng.
 
+### 4. Chạy toàn bộ hệ thống bằng Docker Compose
+
+Từ thư mục gốc repository, sao chép file cấu hình mẫu thành `.env`:
+
+```cmd
+copy .env.example .env
+```
+
+Mở `.env` và thay các giá trị mẫu bằng mật khẩu SQL Server cùng JWT signing key dành cho môi trường development. File `.env` đã được loại khỏi Git và không được commit; `.env.example` chỉ chứa tên biến cùng giá trị minh họa.
+
+Build image và khởi động frontend, API, SQL Server cùng Redis:
+
+```cmd
+docker compose up --build -d
+docker compose ps
+```
+
+Đợi SQL Server sẵn sàng, sau đó áp dụng migration từ máy host. Thay `YOUR_PASSWORD` bằng đúng giá trị `MSSQL_SA_PASSWORD` trong `.env`:
+
+```cmd
+dotnet ef database update --project aspnet-core\Inventory.Infrastructure --startup-project aspnet-core\Inventory.Api --connection "Server=localhost,1433;Database=Inventory;User Id=sa;Password=YOUR_PASSWORD;Encrypt=False;TrustServerCertificate=True"
+```
+
+Các địa chỉ khi chạy bằng Docker Compose:
+
+```text
+Frontend:   http://localhost:4200
+Swagger:    http://localhost:7081/swagger
+SQL Server: localhost,1433
+Redis:      localhost:6379
+```
+
+API chạy trực tiếp bằng Visual Studio sử dụng `https://localhost:7081`, còn API container hiện được publish bằng HTTP tại `http://localhost:7081` (`host 7081 → container 8080`).
+
+Xem trạng thái và log:
+
+```cmd
+docker compose ps
+docker compose logs -f api
+```
+
+Dừng và xóa container/network nhưng giữ dữ liệu SQL Server trong named volume:
+
+```cmd
+docker compose down
+```
+
+Không dùng `docker compose down -v` nếu cần giữ database development, vì tùy chọn `-v` xóa cả volume `inventory-sql-data`.
+
 ## Dữ liệu khởi tạo
 
 Migration seed sẵn các role và permission:
@@ -376,7 +486,9 @@ Backend có integration test cho authentication, nghiệp vụ kho và vòng đ�
 dotnet test aspnet-core\Inventory.Api.Tests\Inventory.Api.Tests.csproj
 ```
 
-Hiện có 13 integration test chạy bằng xUnit, `WebApplicationFactory` và EF Core InMemory. Các test này kiểm tra luồng ứng dụng; dự án không dùng InMemory để khẳng định hành vi transaction, foreign key, check/unique constraint hoặc cách LINQ được dịch trên SQL Server thật.
+Các integration test sử dụng xUnit và `WebApplicationFactory`. Nhóm test cơ bản dùng EF Core InMemory; nhóm relational dùng SQL Server thật, chạy migration và dùng Respawn để làm sạch dữ liệu giữa các test. Phạm vi relational test trọng tâm gồm authorization `401/403/thành công`, rollback khi nhận Purchase Order thất bại, idempotency khi hai request dùng cùng key, optimistic concurrency bằng `RowVersion`, cùng invariant tồn tổng bằng tổng tồn theo lô sau nhận PO và xuất kho.
+
+Trong GitHub Actions, backend job khởi động SQL Server service container và truyền connection string test bằng environment variable lấy từ GitHub Secret. Vì vậy các kiểm tra phụ thuộc transaction, foreign key, unique constraint và `RowVersion` cũng được chạy tự động trên CI thay vì chỉ chạy tại máy local.
 
 Kiểm tra build Angular:
 
@@ -389,25 +501,28 @@ Frontend unit test đang được hoàn thiện và chưa được coi là tiêu
 
 ## Trạng thái dự án
 
-Luồng chính từ quản lý danh mục, xác thực/phân quyền, hoạt động kho đến tạo và nhận Purchase Order đã được triển khai ở cả backend và Angular. Báo cáo biến động tồn, cấu hình ngưỡng cảnh báo, optimistic concurrency, idempotency, background worker và Redis cache-aside cũng đã có luồng sử dụng cơ bản.
+Luồng chính từ quản lý danh mục, xác thực/phân quyền, hoạt động kho đến tạo và nhận Purchase Order đã được triển khai ở cả backend và Angular. Báo cáo biến động tồn, cấu hình ngưỡng cảnh báo, optimistic concurrency, idempotency, background worker và Redis cache-aside cũng đã có luồng sử dụng cơ bản. Dự án đã được container hóa bằng Docker/Docker Compose, có GitHub Actions CI và phát hành image API/frontend lên GHCR.
 
 Các phần đang tiếp tục hoàn thiện:
 
-- Smoke test toàn bộ luồng trên SQL Server từ database sạch.
-- Bổ sung frontend unit test cho auth, guard và interceptor.
-- Bổ sung ảnh minh họa, chuẩn hóa structured logging và CI.
-- Bổ sung một nhóm integration test trên relational database cho rollback, concurrency và database constraint.
+- Smoke test toàn bộ luồng chính trên SQL Server từ database sạch.
+- Có thể mở rộng relational test cho chuyển kho và reservation khi phát hiện thêm rủi ro; không đặt mục tiêu coverage 100% cho phiên bản portfolio.
+- Bổ sung frontend unit test cho auth, guard và interceptor sau khi các luồng backend chính ổn định.
+- Bổ sung ảnh minh họa và dữ liệu demo phục vụ portfolio.
+
+CD và public deployment được đưa xuống ưu tiên sau. Dự án không cần duy trì một server public chỉ để hoàn thành phiên bản CV hiện tại; phần này sẽ được thực hiện khi có nhu cầu demo bằng URL hoặc cần thực hành quy trình triển khai lên môi trường thật.
 
 Tiến độ chi tiết được theo dõi tại [`PROJECT_TASKS.md`](PROJECT_TASKS.md).
 
 ## Roadmap
 
+- Mở rộng relational test cho chuyển kho, reservation và database constraint khi có lỗi hoặc rủi ro thực tế cần bảo vệ.
+- Mở rộng invariant test cho chuyển kho/kiểm kê nếu các luồng này tiếp tục thay đổi; hai luồng nhận PO và xuất kho đã được kiểm tra trên SQL Server.
 - Hoàn thiện Sales Order để tạo luồng outbound `xác nhận → reservation → xuất theo lô → hoàn tất/hủy`.
 - Nhận Purchase Order nhiều đợt.
-- Integration test trên relational database cho rollback, concurrency, idempotency và constraint.
 - Báo cáo giá trị tồn theo kho, hàng chậm luân chuyển và cảnh báo hạn sử dụng nâng cao.
-- GitHub Actions cho build và test.
-- Deployment public khi có nhu cầu demo; Docker, RabbitMQ và SignalR không thuộc phạm vi phiên bản CV hiện tại.
+- Bổ sung CD và deployment public khi có nhu cầu demo bằng URL, sau khi lựa chọn được môi trường triển khai và chiến lược rollback phù hợp.
+- RabbitMQ và SignalR chưa thuộc phạm vi phiên bản CV hiện tại.
 
 ## Phạm vi
 

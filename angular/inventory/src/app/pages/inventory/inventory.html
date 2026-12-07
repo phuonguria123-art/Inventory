@@ -27,7 +27,7 @@
             <th>Khả dụng</th>
             <th>Min / Max</th>
             <th>Cập nhật</th>
-            @if (canConfigureStockLevels()) { <th class="actions">Thao tác</th> }
+            <th class="actions">Thao tác</th>
           </tr>
         </thead>
         <tbody>
@@ -46,12 +46,15 @@
               }
             </td>
             <td>{{ item.lastUpdate }}</td>
-            @if (canConfigureStockLevels()) {
-              <td class="actions"><button type="button" (click)="openStockLevelsForm(item)">Thiết lập</button></td>
-            }
+            <td class="actions">
+              <button type="button" (click)="openLotsModal(item)">Xem lô</button>
+              @if (canConfigureStockLevels()) {
+                <button type="button" (click)="openStockLevelsForm(item)">Thiết lập</button>
+              }
+            </td>
           </tr> }
           @empty { <tr>
-            <td [attr.colspan]="canConfigureStockLevels() ? 8 : 7" class="empty">Chưa có dữ liệu tồn kho.</td>
+            <td colspan="8" class="empty">Chưa có dữ liệu tồn kho.</td>
           </tr> }
         </tbody>
       </table>
@@ -105,6 +108,71 @@
           </button>
         </footer>
       </form>
+    </section>
+  </div>
+}
+
+@if (selectedLotInventory(); as inventory) {
+  <div class="modal-backdrop" (click)="closeLotsModal()">
+    <section class="lots-modal" role="dialog" aria-modal="true" aria-labelledby="lots-modal-title"
+      (click)="$event.stopPropagation()">
+      <header>
+        <div>
+          <span>Chi tiết tồn kho</span>
+          <h3 id="lots-modal-title">Danh sách lô</h3>
+          <p>{{ inventory.productCode }} - {{ inventory.productName }}</p>
+          <small>{{ inventory.warehouseCode }} - {{ inventory.warehouseName }}</small>
+        </div>
+        <button type="button" class="close-button" aria-label="Đóng" (click)="closeLotsModal()">×</button>
+      </header>
+
+      <div class="lots-summary">
+        <span>Tồn tổng: <strong>{{ inventory.quantityOnHand }}</strong></span>
+        <span>Đang giữ: <strong>{{ inventory.reservedQuantity }}</strong></span>
+        <span>Khả dụng: <strong>{{ inventory.availableQuantity }}</strong></span>
+      </div>
+
+      @if (isLoadingLots()) {
+        <div class="lots-state">Đang tải danh sách lô...</div>
+      } @else if (lotLoadError()) {
+        <div class="lots-state lots-state--error">{{ lotLoadError() }}</div>
+      } @else {
+        <div class="lots-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mã lô</th>
+                <th>Số lượng</th>
+                <th>Giá vốn</th>
+                <th>Ngày sản xuất</th>
+                <th>Hạn sử dụng</th>
+                <th>Vị trí</th>
+                <th>Ngày nhập</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (lot of inventoryLots(); track lot.id) {
+                <tr>
+                  <td><strong>{{ lot.batchNumber }}</strong></td>
+                  <td>{{ lot.quantity }}</td>
+                  <td>{{ lot.unitCost | number:'1.0-2' }}</td>
+                  <td>{{ lot.manufactureDate ? (lot.manufactureDate | date:'dd/MM/yyyy') : '—' }}</td>
+                  <td>{{ lot.expiryDate ? (lot.expiryDate | date:'dd/MM/yyyy') : '—' }}</td>
+                  <td>{{ lot.location || '—' }}</td>
+                  <td>{{ lot.dateReceived | date:'dd/MM/yyyy HH:mm' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="7" class="empty">Sản phẩm này chưa có dữ liệu lô.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+
+      <footer>
+        <span>{{ inventoryLots().length }} lô</span>
+        <button type="button" class="secondary-button" (click)="closeLotsModal()">Đóng</button>
+      </footer>
     </section>
   </div>
 }

@@ -1,0 +1,91 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <span>Hệ thống</span>
+      <h2>Người dùng</h2>
+      <p>Quản lý tài khoản và vai trò được gán cho từng người dùng.</p>
+    </div>
+  </header>
+
+  <div class="card">
+    @if (isLoading()) {
+      <div class="status">Đang tải dữ liệu...</div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Người dùng</th><th>Email</th><th>Vai trò</th><th class="actions">Thao tác</th></tr></thead>
+          <tbody>
+            @for (user of users(); track user.id) {
+              <tr>
+                <td>
+                  <div class="user-cell">
+                    <span class="user-avatar">{{ user.userName.charAt(0).toUpperCase() }}</span>
+                    <div><strong>{{ user.userName }}</strong><small>{{ user.id }}</small></div>
+                  </div>
+                </td>
+                <td>{{ user.email }}</td>
+                <td>
+                  <div class="role-list">
+                    @for (role of user.roles; track role.id) {
+                      <span class="badge" [class.badge--admin]="role.name === 'Admin'">{{ role.name }}</span>
+                    } @empty { <span class="muted">Chưa có vai trò</span> }
+                  </div>
+                </td>
+                <td class="actions">
+                  @if (canManageRoles()) {
+                    <button type="button" class="manage-button" (click)="openRoleDialog(user)">Phân quyền</button>
+                  } @else { <span class="muted">Chỉ xem</span> }
+                </td>
+              </tr>
+            } @empty { <tr><td colspan="4" class="empty">Chưa có người dùng nào.</td></tr> }
+          </tbody>
+        </table>
+      </div>
+      <footer class="list-footer">
+        <span>{{ users().length }} người dùng</span>
+        <button type="button" class="refresh-button" (click)="loadData()">Tải lại</button>
+      </footer>
+    }
+  </div>
+</section>
+
+@if (selectedUser(); as user) {
+  <div class="dialog-backdrop" (click)="closeRoleDialog()">
+    <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="role-dialog-title"
+      (click)="$event.stopPropagation()">
+      <header class="dialog__header">
+        <div><span>Phân quyền người dùng</span><h3 id="role-dialog-title">{{ user.userName }}</h3><p>{{ user.email }}</p></div>
+        <button type="button" class="close-button" aria-label="Đóng" [disabled]="isSaving()" (click)="closeRoleDialog()">×</button>
+      </header>
+
+      <div class="dialog__body">
+        <fieldset class="role-options">
+          <legend>Vai trò hệ thống</legend>
+          @for (role of roles(); track role.id) {
+            <label class="role-option" [class.role-option--selected]="isRoleSelected(role.id)">
+              <input type="checkbox" [checked]="isRoleSelected(role.id)" [disabled]="isSaving()"
+                (change)="toggleRole(role.id, $any($event.target).checked)" />
+              <span><strong>{{ role.name }}</strong><small>{{ role.description || 'Không có mô tả' }}</small></span>
+            </label>
+          }
+        </fieldset>
+
+        <div class="permission-preview">
+          <div class="permission-preview__title"><strong>Quyền hiệu lực</strong><span>{{ selectedPermissions().length }} quyền</span></div>
+          <div class="permission-list">
+            @for (permission of selectedPermissions(); track permission.code) {
+              <span class="permission-code" [title]="permission.description">{{ permission.code }}</span>
+            } @empty { <p>Chọn ít nhất một vai trò để xem các quyền tương ứng.</p> }
+          </div>
+        </div>
+      </div>
+
+      <footer class="dialog__footer">
+        <button type="button" class="secondary-button" [disabled]="isSaving()" (click)="closeRoleDialog()">Hủy</button>
+        <button type="button" class="primary-action" [disabled]="isSaving()" (click)="saveRoles()">
+          {{ isSaving() ? 'Đang lưu...' : 'Lưu vai trò' }}
+        </button>
+      </footer>
+    </section>
+  </div>
+}
