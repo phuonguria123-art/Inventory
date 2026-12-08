@@ -45,7 +45,7 @@
                 <span class="not-configured">Chưa thiết lập</span>
               }
             </td>
-            <td>{{ item.lastUpdate }}</td>
+            <td>{{ item.lastUpdate | date:'dd/MM/yyyy HH:mm' }}</td>
             <td class="actions">
               <button type="button" (click)="openLotsModal(item)">Xem lô</button>
               @if (canConfigureStockLevels()) {
