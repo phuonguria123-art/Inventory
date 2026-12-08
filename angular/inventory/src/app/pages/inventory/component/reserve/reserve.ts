@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { ReservationInventoryModel } from '../../../../core/models/features-models/inventory/reservation/reservation.model';
+import { CreateReservationResultModel, ReservationInventoryModel } from '../../../../core/models/features-models/inventory/reservation/reservation.model';
 import { ProductModel } from '../../../../core/models/features-models/product/product.model';
 import { WarehouseModel } from '../../../../core/models/features-models/warehouse/warehouse.model';
 import { NotificationService } from '../../../../core/services/notification.service';
@@ -28,10 +28,11 @@ export class Reserve {
   readonly isSubmitting = signal(false);
   readonly warehouses = signal<WarehouseModel[]>([]);
   readonly productOptions = signal<ProductModel[]>([]);
+  readonly createdReservation = signal<CreateReservationResultModel | null>(null);
   readonly minExpiry = this.toLocalDateTime(new Date());
   readonly reserveForm = this.fb.group({
     warehouseId: this.fb.nonNullable.control('', Validators.required),
-    reference: this.fb.nonNullable.control('', [Validators.required, Validators.maxLength(100)]),
+    reservationId: this.fb.nonNullable.control(''),
     expiresAt: this.fb.nonNullable.control(this.defaultExpiry()),
     isCancel: this.fb.nonNullable.control(false),
     products: this.fb.array<FormGroup>([], Validators.minLength(1))
@@ -45,25 +46,60 @@ export class Reserve {
   isDuplicateProduct(i: number): boolean { const id = this.products.at(i).get('productId')?.value; return !!id && this.products.controls.some((p, x) => x !== i && p.get('productId')?.value === id); }
   submit(): void {
     const value = this.reserveForm.getRawValue();
+    if (value.isCancel) {
+      const reservationId = value.reservationId.trim();
+      if (!reservationId) {
+        this.reserveForm.controls.reservationId.markAsTouched();
+        this.notification.warning('Vui lòng nhập reservation ID cần giải phóng.');
+        return;
+      }
+
+      this.isSubmitting.set(true);
+      this.inventoryService.releaseReservation(reservationId)
+        .pipe(finalize(() => this.isSubmitting.set(false)))
+        .subscribe({
+          next: () => {
+            this.notification.success('Hủy giữ hàng thành công');
+            this.router.navigate(['/inventory']);
+          },
+          error: err => this.notification.error(getApiErrorMessage(err, 'Không thể hủy giữ hàng')),
+        });
+      return;
+    }
+
     const expiryTime = value.expiresAt ? new Date(value.expiresAt).getTime() : Number.NaN;
-    const expiryInvalid = !value.isCancel && (!Number.isFinite(expiryTime) || expiryTime <= Date.now());
+    const expiryInvalid = !Number.isFinite(expiryTime) || expiryTime <= Date.now();
     const hasDuplicates = this.products.controls.some((_, i) => this.isDuplicateProduct(i));
     if (this.reserveForm.invalid || expiryInvalid || hasDuplicates) { this.reserveForm.markAllAsTouched(); this.notification.warning(expiryInvalid ? 'Thời gian hết hạn phải ở tương lai.' : 'Vui lòng kiểm tra sản phẩm và số lượng giữ hàng.'); return; }
     this.isSubmitting.set(true);
     const request: ReservationInventoryModel = {
       warehouseId: value.warehouseId,
-      reference: value.reference.trim(),
-      expiresAt: value.isCancel || !value.expiresAt ? null : new Date(value.expiresAt).toISOString(),
-      isCancel: value.isCancel,
+      expiresAt: !value.expiresAt ? null : new Date(value.expiresAt).toISOString(),
       products: value.products.map(product => ({
         productId: String(product['productId']),
         quantity: Number(product['quantity']),
       })),
     };
-    this.inventoryService.reservations(request).pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
-      next: () => { this.notification.success(value.isCancel ? 'Hủy giữ hàng thành công' : 'Giữ hàng thành công'); this.router.navigate(['/inventory']); },
-      error: err => this.notification.error(getApiErrorMessage(err, value.isCancel ? 'Không thể hủy giữ hàng' : 'Không thể giữ hàng'))
+    this.inventoryService.createReservation(request).pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
+      next: result => {
+        this.createdReservation.set(result);
+        this.reserveForm.disable();
+        this.notification.success('Giữ hàng thành công');
+      },
+      error: err => this.notification.error(getApiErrorMessage(err, 'Không thể giữ hàng'))
     });
+  }
+  startNewReservation(): void {
+    this.createdReservation.set(null);
+    this.reserveForm.enable();
+    this.reserveForm.reset({
+      warehouseId: '',
+      reservationId: '',
+      expiresAt: this.defaultExpiry(),
+      isCancel: false,
+    });
+    this.products.clear();
+    this.addProduct();
   }
   private loadOptions(): void {
     forkJoin({ warehouses: this.warehouseService.getList(), products: this.productService.getProducts(1, 100) }).subscribe({

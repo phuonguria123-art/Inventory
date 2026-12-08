@@ -1,4 +1,5 @@
 ﻿using Inventory.Domain.Entities;
+using Inventory.Domain.Exceptions;
 using Inventory.Domain.Interfaces;
 using Inventory.Infrastructure.Context;
 using Microsoft.EntityFrameworkCore;
@@ -29,17 +30,7 @@ namespace Inventory.Infrastructure.Repositories
         public async Task CreateAsync(IdempotencyRecord idempotencyRecord)
         {
             _context.IdempotencyRecords.Add(idempotencyRecord);
-
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException exception)
-            {
-                throw new Inventory.Domain.Exceptions.ConflictException(
-                    "Yêu cầu này đã được xử lý trước đó.",
-                    exception);
-            }
+            await _context.SaveChangesAsync();
         }
     }
 }
