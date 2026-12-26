@@ -20,6 +20,7 @@ import { PurchaseOrder } from './purchase-order/purchase-order';
 import { PurchaseOrderForm } from './purchase-order/components/purchase-order-form/purchase-order-form';
 import { PurchaseOrderReceive } from './purchase-order/components/purchase-order-receive/purchase-order-receive';
 import { InventoryMovementReport } from './inventory/inventory-movement-report/inventory-movement-report';
+import { UserManagement } from './user-management/user-management';
 
 const routes: Routes = [
   {
@@ -183,6 +184,12 @@ const routes: Routes = [
     canActivate: [PermissionGuard],
     data: { requiredPolicy: 'order.receive' }
 
+  },
+  {
+    path: 'users',
+    component: UserManagement,
+    canActivate: [PermissionGuard],
+    data: { requiredPolicy: 'user.read' }
   },
   {
     path: "403",

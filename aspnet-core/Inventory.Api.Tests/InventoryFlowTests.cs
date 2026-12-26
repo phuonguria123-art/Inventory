@@ -541,7 +541,6 @@ public sealed class InventoryFlowTests : IClassFixture<InventoryApiFactory>
         var firstBatchNumber = $"BATCH-A-{suffix}";
         var secondBatchNumber = $"BATCH-B-{suffix}";
         var userId = Guid.NewGuid();
-        var reference = $"ORDER-{suffix}";
         await SeedProductAndWarehouseAsync(productId, warehouseId, suffix);
 
         using var scope = _factory.Services.CreateScope();
@@ -580,10 +579,9 @@ public sealed class InventoryFlowTests : IClassFixture<InventoryApiFactory>
 
         var service = scope.ServiceProvider.GetRequiredService<IInventoryService>();
         // giữ thêm 3 sản phẩm, ReservedQuantity tăng từ 2 lên 5
-        var result = await service.ReserveAsync(new ReserveInventoryRequestDto
+        var created = await service.CreateReservationAsync(new ReserveInventoryRequestDto
         {
             WarehouseId = warehouseId,
-            Reference = reference,
             Products =
             [
                 new ReserveProductDto
@@ -593,23 +591,26 @@ public sealed class InventoryFlowTests : IClassFixture<InventoryApiFactory>
                 }
             ]
         }, userId);
+        Assert.StartsWith("RSV-", created.Code);
+        Assert.Single(created.Items);
         //có sẵn vẫn là 10
-        Assert.Equal(10, result.Single().QuantityOnHand);
+        var updatedInventory = context.InventoryBalances.Single(item => item.Id == inventoryId);
+        Assert.Equal(10, updatedInventory.QuantityOnHand);
         //giữ 5 => khả dụng = 5
-        Assert.Equal(5, result.Single().ReservedQuantity);
-        Assert.Equal(5, result.Single().AvailableQuantity);
+        Assert.Equal(5, updatedInventory.ReservedQuantity);
+        Assert.Equal(5, updatedInventory.AvailableQuantity);
         //kiểm tra thông tin giữ hàng trong bảng InventoryReservations
         var reservation = context.InventoryReservations.Single(item =>
-            item.Reference == reference && item.InventoryId == inventoryId);
+            item.Id == created.Items.Single().ReservationId && item.InventoryId == inventoryId);
+        Assert.Equal(created.Code, reservation.Reference);
         Assert.Equal(InventoryReservationStatus.Active, reservation.Status);
         Assert.Equal(userId, reservation.CreatedByUserId);
         Assert.Equal(3, reservation.Quantity);
         //kiểm tra giữ hàng với số lượng 6 => lỗi vì chỉ còn 5 khả dụng
-        await Assert.ThrowsAsync<ConflictException>(() => service.ReserveAsync(
+        await Assert.ThrowsAsync<ConflictException>(() => service.CreateReservationAsync(
             new ReserveInventoryRequestDto
             {
                 WarehouseId = warehouseId,
-                Reference = $"TOO-MUCH-{suffix}",
                 Products =
                 [
                     new ReserveProductDto
@@ -621,31 +622,16 @@ public sealed class InventoryFlowTests : IClassFixture<InventoryApiFactory>
             },
             userId));
         //kiểm tra hủy giữ hàng với số lượng là 3 thì giữ hàng còn 5-3=2 và khả dụng là 5+3 = 8, trạng thái là đã hủy giữ hàng
-        var released = await service.ReserveAsync(new ReserveInventoryRequestDto
-        {
-            WarehouseId = warehouseId,
-            Reference = reference,
-            IsCancellation = true,
-            Products =
-            [
-                new ReserveProductDto
-                {
-                    ProductId = productId,
-                    Quantity = 3
-                }
-            ]
-        }, userId);
+        var released = await service.ReleaseReservationAsync(reservation.Id, userId);
 
-        Assert.Equal(2, released.Single().ReservedQuantity);
-        Assert.Equal(8, released.Single().AvailableQuantity);
+        Assert.Equal(2, released.ReservedQuantity);
+        Assert.Equal(8, released.AvailableQuantity);
         Assert.Equal(InventoryReservationStatus.Released, reservation.Status);
 
-        var fulfillmentReference = $"FULFILL-{suffix}";
         //tiếp tục giữ hàng với số lượng là 4 thì khả dụng còn 8-4 =4, giữ hàng là 2+4=6,
-        await service.ReserveAsync(new ReserveInventoryRequestDto
+        var fulfillmentReservation = await service.CreateReservationAsync(new ReserveInventoryRequestDto
         {
             WarehouseId = warehouseId,
-            Reference = fulfillmentReference,
             Products =
             [
                 new ReserveProductDto
@@ -659,7 +645,7 @@ public sealed class InventoryFlowTests : IClassFixture<InventoryApiFactory>
         var issued = await service.IssueAsync(new IssueInventoryRequestDto
         {
             WarehouseId = warehouseId,
-            Reference = fulfillmentReference,
+            Reference = fulfillmentReservation.Code,
             Products =
             [
                 new IssueProductDto
@@ -693,7 +679,7 @@ public sealed class InventoryFlowTests : IClassFixture<InventoryApiFactory>
             InventoryReservationStatus.Fulfilled,
             context.InventoryReservations.Single(item =>
                 item.InventoryId == inventoryId &&
-                item.Reference == fulfillmentReference).Status);
+                item.Reference == fulfillmentReservation.Code).Status);
     }
 
     [Fact]

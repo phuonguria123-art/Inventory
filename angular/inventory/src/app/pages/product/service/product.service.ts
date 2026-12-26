@@ -30,6 +30,7 @@ export class ProductService {
         return this.http.post<ProductModel>(this.url(this.apiUrl), product);
     }
     public updateProduct(id: string, product: ProductUpdateModel): Observable<void> {
+        console.log('Updating product with ID:', id, 'and data:', product);
         return this.http.put<void>(this.url(`${this.apiUrl}/${id}`), product);
     }
     public deleteProduct(id: string): Observable<void> {

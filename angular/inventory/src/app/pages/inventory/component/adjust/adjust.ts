@@ -11,9 +11,10 @@ import { WarehouseService } from '../../../warehouse/service/warehouse.service';
 import { InventoryService } from '../../service/inventory.service';
 import { getApiErrorMessage } from '../../../../core/helpers/api-error.helper';
 import { finalize } from 'rxjs';
+import { DatePipe } from '@angular/common';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe],
   selector: 'app-adjust',
   styleUrl: './adjust.scss',
   templateUrl: './adjust.html'

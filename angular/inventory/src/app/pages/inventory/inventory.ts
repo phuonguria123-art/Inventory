@@ -6,9 +6,12 @@ import { InventoryService } from './service/inventory.service';
 import { getApiErrorMessage } from '../../core/helpers/api-error.helper';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { PermissionService } from '../../core/services/permission.service';
+import { InventoryItemModel } from '../../core/models/features-models/inventory-item/inventory-item.model';
+import { DatePipe, DecimalPipe } from '@angular/common';
+import { finalize } from 'rxjs';
 
 @Component({
-  imports: [RouterLink, ReactiveFormsModule],
+  imports: [RouterLink, ReactiveFormsModule, DatePipe, DecimalPipe],
   selector: 'app-inventory',
   styleUrl: './inventory.scss',
   templateUrl: './inventory.html',
@@ -26,6 +29,10 @@ export class Inventory {
   readonly isLoading = signal(false);
   readonly isSavingStockLevels = signal(false);
   readonly selectedInventory = signal<InventoryModel | null>(null);
+  readonly selectedLotInventory = signal<InventoryModel | null>(null);
+  readonly inventoryLots = signal<InventoryItemModel[]>([]);
+  readonly isLoadingLots = signal(false);
+  readonly lotLoadError = signal<string | null>(null);
 
   readonly stockLevelsForm = new FormGroup({
     minStock: new FormControl<number | null>(null, {
@@ -77,11 +84,37 @@ export class Inventory {
   }
 
   openStockLevelsForm(inventory: InventoryModel): void {
+    this.closeLotsModal();
     this.selectedInventory.set(inventory);
     this.stockLevelsForm.reset({
       minStock: inventory.minStock,
       maxStock: inventory.maxStock,
     });
+  }
+
+  openLotsModal(inventory: InventoryModel): void {
+    this.selectedInventory.set(null);
+    this.selectedLotInventory.set(inventory);
+    this.inventoryLots.set([]);
+    this.lotLoadError.set(null);
+    this.isLoadingLots.set(true);
+
+    this.inventoryService.getListLots(inventory.warehouseId, inventory.productId)
+      .pipe(finalize(() => this.isLoadingLots.set(false)))
+      .subscribe({
+        next: lots => this.inventoryLots.set(lots),
+        error: err => {
+          const message = getApiErrorMessage(err, 'Không thể tải danh sách lô hàng');
+          this.lotLoadError.set(message);
+          this.notification.error(message);
+        },
+      });
+  }
+
+  closeLotsModal(): void {
+    this.selectedLotInventory.set(null);
+    this.inventoryLots.set([]);
+    this.lotLoadError.set(null);
   }
 
   closeStockLevelsForm(): void {

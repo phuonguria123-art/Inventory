@@ -3,6 +3,7 @@ using Inventory.Application.Inventory;
 using Inventory.Application.Inventory.Dto;
 using Inventory.Application.Inventory.Dto.Issue;
 using Inventory.Application.Inventory.Dto.Receive;
+using Inventory.Application.Inventory.Dto.Reservation;
 using Inventory.Application.Inventory.Dto.Transfer;
 using Inventory.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -94,12 +95,23 @@ public sealed class InventoryController(IInventoryService inventoryService) : Co
 
     [Authorize(Policy = PermissionCodes.InventoryIssue)]
     [HttpPost("reservations")]
-    public async Task<ActionResult<List<InventoryDto>>> ReserveAsync(ReserveInventoryRequestDto request)
+    public async Task<ActionResult<CreateReservationResultDto>> CreateReservationAsync(ReserveInventoryRequestDto request)
     {
         if (!TryGetCurrentUserId(out var userId))
             return Unauthorized();
 
-        return Ok(await inventoryService.ReserveAsync(request, userId));
+        var result = await inventoryService.CreateReservationAsync(request, userId);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
+
+    [Authorize(Policy = PermissionCodes.InventoryIssue)]
+    [HttpPost("reservations/{reservationId:guid}/release")]
+    public async Task<ActionResult<InventoryDto>> ReleaseReservationAsync(Guid reservationId)
+    {
+        if (!TryGetCurrentUserId(out var userId))
+            return Unauthorized();
+
+        return Ok(await inventoryService.ReleaseReservationAsync(reservationId, userId));
     }
 
     [Authorize(Policy = PermissionCodes.InventoryAdjust)]

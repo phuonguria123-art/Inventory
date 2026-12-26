@@ -11,7 +11,7 @@ import { IssueInventoryModel } from "../../../core/models/features-models/invent
 import { TransferInventoryModel } from "../../../core/models/features-models/inventory/transfer/transfer-inventory.model";
 import { InventoryItemModel } from "../../../core/models/features-models/inventory-item/inventory-item.model";
 import { AdjustInventoryModel } from "../../../core/models/features-models/inventory/adjust/adjust-inventory.model";
-import { ReservationInventoryModel } from "../../../core/models/features-models/inventory/reservation/reservation.model";
+import { CreateReservationResultModel, ReservationInventoryModel } from "../../../core/models/features-models/inventory/reservation/reservation.model";
 import { InventoryMovementSummaryModel } from "../../../core/models/features-models/inventory/inventory-movement-summary.model";
 
 @Injectable({
@@ -128,8 +128,17 @@ export class InventoryService {
 
     }
     //giữ hàng
-    public reservations(reservationModel: ReservationInventoryModel): Observable<InventoryModel[]> {
-        return this.http.post<InventoryModel[]>(this.url(`${this.apiUrl}/reservations`), reservationModel)
+    public createReservation(reservationModel: ReservationInventoryModel): Observable<CreateReservationResultModel> {
+        return this.http.post<CreateReservationResultModel>(
+            this.url(`${this.apiUrl}/reservations`),
+            reservationModel
+        );
+    }
+    public releaseReservation(reservationId: string): Observable<InventoryModel> {
+        return this.http.post<InventoryModel>(
+            this.url(`${this.apiUrl}/reservations/${reservationId}/release`),
+            null
+        );
     }
 
     //cảnh báo sp sắp hết

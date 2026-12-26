@@ -11,8 +11,9 @@ import { InventoryItemModel } from '../../../../core/models/features-models/inve
 import { finalize } from 'rxjs';
 import { getApiErrorMessage } from '../../../../core/helpers/api-error.helper';
 import { IssueInventoryModel } from '../../../../core/models/features-models/inventory/issue/issue-inventory.model';
+import { DatePipe } from '@angular/common';
 
-@Component({ imports: [ReactiveFormsModule, RouterLink], selector: 'app-issue', styleUrl: './issue.scss', templateUrl: './issue.html' })
+@Component({ imports: [ReactiveFormsModule, RouterLink, DatePipe], selector: 'app-issue', styleUrl: './issue.scss', templateUrl: './issue.html' })
 export class Issue {
   private readonly fb = inject(FormBuilder);
   private readonly inventoryService = inject(InventoryService);

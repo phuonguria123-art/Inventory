@@ -29,6 +29,7 @@ namespace Inventory.Infrastructure
 
             services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseSqlServer(connectionString));
+
             services.AddHealthChecks()
               .AddSqlServer(connectionString, name: "sqlserver", tags: ["ready"])
               .AddRedis(redisConnection, name: "redis", tags: ["ready"]);

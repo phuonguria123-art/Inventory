@@ -10,6 +10,7 @@ using Inventory.Domain.Entities;
 using Inventory.Domain.Enums;
 using Inventory.Domain.Exceptions;
 using Inventory.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -114,19 +115,17 @@ namespace Inventory.Application.PurchaseOrders
             };
             return result;
         }
-        // tạo mới đơn đặt hàng
         public async Task<PurchaseOrder> CreateAsync(CreatePurchaseOrderDto purchaneOrder)
         {
             if (purchaneOrder == null)
                 throw new ValidationException("Thông tin đơn mua là bắt buộc.");
             await ValidateCreatePurchaseOrderAsync(purchaneOrder.SupplierId, purchaneOrder.ExpectedReceiveDate, purchaneOrder.ReceivingWarehouseId, purchaneOrder.Products, purchaneOrder.Freight, purchaneOrder.TotalWeight);
-            //tạo đơn hàng
+
             var purchase = MapToPurchase(purchaneOrder);
             await _purchaseOrderRepo.CreateAsync(purchase);
             return purchase;
 
         }
-        // cập nhật trạng thái Sent, confirm,shipping
         public async Task UpdateStatusAsync(Guid id, PurchaseOrderStatus status)
         {
             var order = await _purchaseOrderRepo.GetAsync(id);
@@ -346,33 +345,58 @@ namespace Inventory.Application.PurchaseOrders
                 Products = receiveProducts
             };
             //transaction chứa 1 nhóm các hành động thưc hiện cập nhật cùng nhau => nhập kho, tạo idempotency, nhận PO
-            await _purchaseOrderRepo.ExecuteInTransactionAsync(async () =>
+            try
             {
-                await _inventoryService.ReceiveAsync(receiveRequest, userId);
-                await _idempotencyRepository.CreateAsync(
-                    new IdempotencyRecord
-                    {
-                        Id = Guid.NewGuid(),
-                        Key = idempotencyKey,
-                        Operation = operation,
-                        ResourceId = order.Id,
-                        CreatedAt = DateTime.UtcNow,
-                        Status = "Completed"
-                    });
-                var receivedAt = DateTime.UtcNow;
-                foreach (var orderDetail in order.OrderDetails)
+                await _purchaseOrderRepo.ExecuteInTransactionAsync(async () =>
                 {
-                    orderDetail.ActualReceivedQuantity = receivedQuantities[orderDetail.Id];
-                    orderDetail.ReceiveTime = receivedAt;
+                    await _inventoryService.ReceiveAsync(receiveRequest, userId);
+                    await _idempotencyRepository.CreateAsync(
+                        new IdempotencyRecord
+                        {
+                            Id = Guid.NewGuid(),
+                            Key = idempotencyKey,
+                            Operation = operation,
+                            ResourceId = order.Id,
+                            CreatedAt = DateTime.UtcNow,
+                            Status = "Completed"
+                        });
+                    var receivedAt = DateTime.UtcNow;
+                    foreach (var orderDetail in order.OrderDetails)
+                    {
+                        orderDetail.ActualReceivedQuantity = receivedQuantities[orderDetail.Id];
+                        orderDetail.ReceiveTime = receivedAt;
+                    }
+
+                    order.ReceivedDate = receivedAt;
+                    order.ReceivedTo = userId.ToString();
+                    order.Status = PurchaseOrderStatus.Received;
+
+                    await _purchaseOrderRepo.UpdateAsync(order);
+                });
+            }
+            catch (DbUpdateException)
+            {
+                var completedOperation =
+                    await _idempotencyRepository.GetAsync(
+                        idempotencyKey,
+                        operation);
+
+                if (completedOperation is null)
+                {
+                    throw;
                 }
 
-                order.ReceivedDate = receivedAt;
-                order.ReceivedTo = userId.ToString();
-                order.Status = PurchaseOrderStatus.Received;
+                if (completedOperation.ResourceId != request.PurchaseOrderId)
+                {
+                    throw new ConflictException(
+                        "Idempotency-Key đã được sử dụng cho một yêu cầu khác.");
+                }
 
-                await _purchaseOrderRepo.UpdateAsync(order);
-            });
-
+                return await _purchaseOrderRepo
+                    .GetWithDetailsAsync(request.PurchaseOrderId)
+                    ?? throw new NotFoundException(
+                        "Đơn mua không tồn tại.");
+            }
             await _cacheService.RemoveAsync(CacheKeys.Inventory.LowStock);
             await _cacheService.RemoveAsync(CacheKeys.Inventory.ExcessStock);
 

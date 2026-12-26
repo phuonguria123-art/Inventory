@@ -7,15 +7,29 @@ import { TokenModel } from "../models/account/token.model";
 import { LoginModel } from "../models/account/login.model";
 import { BrowserStorageService } from "./browser-storage.service";
 import { UserProfile } from "../models/user/userProfile.model";
+import { RoleModel } from "../models/user/role.model";
 
 @Injectable({ providedIn: "root" })
 export class UserService {
     private baseInternalUrl = "/api/Auth";
+    private readonly usersUrl = "/api/users";
     private readonly storage = inject(BrowserStorageService);
     constructor(private http: HttpClient) { }
 
     getProfile(): Observable<UserProfile> {
         return this.http.get<UserProfile>(this.url(`${this.baseInternalUrl}/profile`));
+    }
+
+    getUsers(): Observable<UserProfile[]> {
+        return this.http.get<UserProfile[]>(this.url(this.usersUrl));
+    }
+
+    getRoles(): Observable<RoleModel[]> {
+        return this.http.get<RoleModel[]>(this.url(`${this.usersUrl}/roles`));
+    }
+
+    updateUserRoles(userId: string, roleIds: string[]): Observable<void> {
+        return this.http.put<void>(this.url(`${this.usersUrl}/${userId}/roles`), roleIds);
     }
 
     register(user: RegisterModel): Observable<UserProfile> {

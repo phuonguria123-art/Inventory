@@ -143,6 +143,13 @@ namespace Inventory.Infrastructure.Repositories
                 reservation.Status == InventoryReservationStatus.Active);
         }
 
+        public async Task<InventoryReservation?> GetReservationByIdAsync(Guid reservationId)
+        {
+            return await _context.InventoryReservations
+                .Include(reservation => reservation.Inventory)
+                .FirstOrDefaultAsync(reservation => reservation.Id == reservationId);
+        }
+
         public async Task<List<InventoryReservation>>
     GetExpiredActiveReservationsAsync(
         DateTime now,

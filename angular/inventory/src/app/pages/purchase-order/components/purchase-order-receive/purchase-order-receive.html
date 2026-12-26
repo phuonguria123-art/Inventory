@@ -2,7 +2,7 @@
   <header><div><a [routerLink]="purchaseOrderId ? ['/purchase-orders/detail', purchaseOrderId] : ['/purchase-orders']">← Quay lại đơn mua hàng</a><h2>Nhận đơn mua hàng</h2><p>Kiểm đếm hàng thực nhận và khai báo từng lô trước khi nhập kho.</p></div>@if (currentOrder(); as order) { <span class="operation-tag receive">{{ order.code }}</span> }</header>
   @if (isLoading()) { <div class="loading">Đang tải thông tin đơn mua hàng...</div> }
   @else { <form [formGroup]="receiveForm" (ngSubmit)="submit()">
-    @if (currentOrder(); as order) { <section class="order-summary"><div><span>Kho nhận</span><strong>{{ order.receivingWarehouseId }}</strong></div><div><span>Ngày dự kiến</span><strong>{{ order.expectedReceiveDate }}</strong></div><div><span>Số sản phẩm</span><strong>{{ order.orderDetailDto.length }}</strong></div></section> }
+    @if (currentOrder(); as order) { <section class="order-summary"><div><span>Kho nhận</span><strong>{{ order.receivingWarehouseId }}</strong></div><div><span>Ngày dự kiến</span><strong>{{ order.expectedReceiveDate | date:'dd/MM/yyyy' }}</strong></div><div><span>Số sản phẩm</span><strong>{{ order.orderDetailDto.length }}</strong></div></section> }
     <div class="notice">Luồng hiện tại nhận toàn bộ đơn trong một lần. Mỗi sản phẩm phải có ít nhất một lô và tổng số lượng các lô phải bằng số lượng đã đặt.</div>
     <div class="items-header"><div><h3>Kiểm đếm sản phẩm và lô hàng</h3><p>Danh sách sản phẩm được lấy trực tiếp từ đơn mua hàng.</p></div></div>
     <div formArrayName="orderDetails" class="items">@for (product of orderDetails.controls; track product; let i = $index) {

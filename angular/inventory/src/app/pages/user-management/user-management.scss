@@ -1,0 +1,44 @@
+@use '../../shared-styles/list-page';
+
+:host { display: block; }
+.user-cell { display: flex; align-items: center; gap: 11px; }
+.user-avatar { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; color: #1d4ed8; font-weight: 800; background: #dbeafe; border-radius: 50%; }
+.role-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge--admin { color: #7c3aed; background: #ede9fe; }
+.muted { color: #94a3b8; font-size: 12px; }
+.actions .manage-button { margin-left: 0; color: #2563eb; }
+.list-footer { display: flex; align-items: center; justify-content: space-between; padding: 13px 16px; color: #64748b; font-size: 12px; }
+.refresh-button, .secondary-button, .primary-action { padding: 9px 14px; font: inherit; font-weight: 700; cursor: pointer; border-radius: 8px; }
+.refresh-button, .secondary-button { color: #334155; background: #fff; border: 1px solid #cbd5e1; }
+
+.dialog-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; padding: 24px; overflow-y: auto; place-items: center; background: rgb(15 23 42 / 55%); backdrop-filter: blur(2px); }
+.dialog { width: min(680px, 100%); overflow: hidden; background: #fff; border-radius: 16px; box-shadow: 0 24px 70px rgb(15 23 42 / 28%); }
+.dialog__header, .dialog__footer { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 22px; }
+.dialog__header { border-bottom: 1px solid #e2e8f0; }
+.dialog__header span { color: #2563eb; font-size: 10px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; }
+.dialog__header h3 { margin: 3px 0; color: #0f172a; font-size: 21px; }
+.dialog__header p { margin: 0; color: #64748b; font-size: 13px; }
+.close-button { width: 36px; height: 36px; color: #64748b; font-size: 25px; line-height: 1; cursor: pointer; background: #f8fafc; border: 0; border-radius: 50%; }
+.dialog__body { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(260px, 1fr); gap: 20px; padding: 22px; }
+.role-options { display: grid; gap: 10px; padding: 0; border: 0; }
+.role-options legend { margin-bottom: 10px; color: #334155; font-size: 13px; font-weight: 800; }
+.role-option { display: flex; align-items: flex-start; gap: 11px; padding: 12px; cursor: pointer; border: 1px solid #e2e8f0; border-radius: 10px; transition: border-color .15s ease, background .15s ease; }
+.role-option--selected { background: #eff6ff; border-color: #93c5fd; }
+.role-option input { width: 17px; height: 17px; margin-top: 2px; accent-color: #2563eb; }
+.role-option strong, .role-option small { display: block; }
+.role-option strong { color: #1e293b; font-size: 14px; }
+.role-option small { margin-top: 3px; color: #64748b; line-height: 1.4; }
+.permission-preview { padding: 15px; background: #f8fafc; border-radius: 11px; }
+.permission-preview__title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; color: #334155; font-size: 13px; }
+.permission-preview__title span { color: #64748b; font-size: 11px; }
+.permission-list { display: flex; max-height: 290px; flex-wrap: wrap; align-content: flex-start; gap: 7px; overflow-y: auto; }
+.permission-list p { margin: 0; color: #94a3b8; font-size: 12px; line-height: 1.5; }
+.permission-code { padding: 5px 8px; color: #334155; font-family: ui-monospace, monospace; font-size: 11px; background: #e2e8f0; border-radius: 6px; }
+.dialog__footer { justify-content: flex-end; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+.primary-action { color: #fff; background: #2563eb; border: 1px solid #2563eb; }
+button:disabled { cursor: not-allowed; opacity: .55; }
+
+@media (max-width: 700px) {
+  .dialog-backdrop { padding: 12px; place-items: start center; }
+  .dialog__body { grid-template-columns: 1fr; }
+}

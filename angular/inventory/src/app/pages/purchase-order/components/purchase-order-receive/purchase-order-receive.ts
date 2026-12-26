@@ -12,6 +12,7 @@ import { finalize, forkJoin } from 'rxjs';
 import { getApiErrorMessage } from '../../../../core/helpers/api-error.helper';
 import { ReceivePurchaseOrderLotModel } from '../../../../core/models/features-models/purchase-order/receive/receive-purchase-order-lot.model';
 import { IdempotencyKeyService } from '../../../../core/services/idempotency-key.service';
+import { DatePipe } from '@angular/common';
 
 const receiveLotDateValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
   const manufactureDate = control.get('manufactureDate')?.value as string | null;
@@ -20,7 +21,7 @@ const receiveLotDateValidator: ValidatorFn = (control: AbstractControl): Validat
 };
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe],
   selector: 'app-purchase-order-receive',
   styleUrl: './purchase-order-receive.scss',
   templateUrl: './purchase-order-receive.html',

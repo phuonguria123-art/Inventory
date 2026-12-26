@@ -31,6 +31,7 @@ namespace Inventory.Domain.Interfaces
                CancellationToken cancellationToken);
         Task<bool> TransactionReferenceExistsAsync(Guid warehouseId, InventoryTransactionType transactionType, string reference);
         Task<InventoryReservation?> GetActiveReservationAsync(Guid inventoryId, string reference);
+        Task<InventoryReservation?> GetReservationByIdAsync(Guid reservationId);
         Task<List<InventoryBalance>> GetLowStockAsync();
         Task<List<InventoryBalance>> GetExcessStockAsync();
         Task<InventoryItem?> GetInventoryItemAsync(Guid inventoryId, string batchNumber);

@@ -61,6 +61,7 @@ namespace Inventory.Infrastructure.Repositories
             catch
             {
                 await transaction.RollbackAsync();
+                _context.ChangeTracker.Clear();
                 throw;
             }
         }

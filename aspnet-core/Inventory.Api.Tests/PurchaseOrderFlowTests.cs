@@ -20,7 +20,7 @@ public sealed class PurchaseOrderFlowTests : IClassFixture<InventoryApiFactory>
     {
         _factory = factory;
     }
-
+    //Bản nháp cập nhật cần bổ sung các chi tiết về việc cập nhật/xóa và tính toán lại tổng số.
     [Fact]
     public async Task Update_Draft_Should_Add_Update_Delete_Details_And_Recalculate_Total()
     {
@@ -119,7 +119,7 @@ public sealed class PurchaseOrderFlowTests : IClassFixture<InventoryApiFactory>
             detail.UnitPrice == 7m &&
             detail.Note == "Dòng mới");
     }
-
+    //Các thao tác tạo, gửi và nhận cần cập nhật các lô hàng tồn kho, đồng thời ngăn chặn việc xử lý lại.
     [Fact]
     public async Task Create_Send_Receive_Should_Update_Stock_Lots_Transactions_And_Block_Reprocessing()
     {
@@ -229,7 +229,7 @@ public sealed class PurchaseOrderFlowTests : IClassFixture<InventoryApiFactory>
             balance.ProductId == data.FirstProductId && balance.QuantityOnHand == 5);
         Assert.Contains(balances, balance =>
             balance.ProductId == data.SecondProductId && balance.QuantityOnHand == 3);
-
+      
         var balanceIds = balances.Select(balance => balance.Id).ToList();
         var lots = await context.InventoryItems
             .Where(item => balanceIds.Contains(item.InventoryId))

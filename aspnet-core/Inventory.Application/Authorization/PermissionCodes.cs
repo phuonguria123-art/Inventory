@@ -38,7 +38,7 @@ public static class PermissionCodes
 
     public static readonly IReadOnlyCollection<string> All =
    [
-        ProductRead,
+    ProductRead,
     ProductCreate,
     ProductUpdate,
     ProductDelete,
@@ -59,11 +59,11 @@ public static class PermissionCodes
     InventoryTransfer,
     InventoryAdjust,
 
-        PurchaseOrderRead,
-        PurchaseOrderUpdate,
-        PurchaseOrderCancel,
-        PurchaseOrderCreate,
-        PurchaseOrderReceive,
+    PurchaseOrderRead,
+    PurchaseOrderUpdate,
+    PurchaseOrderCancel,
+    PurchaseOrderCreate,
+    PurchaseOrderReceive,
 
     UserRead,
     UserManage,

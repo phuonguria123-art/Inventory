@@ -34,7 +34,7 @@ namespace Inventory.Infrastructure.Context
         {
             base.OnModelCreating(modelBuilder);
 
-            // Product -> Supplier (one-to-many)
+            // Product -> Supplier (one-to-many) Fluent API:
             modelBuilder.Entity<Product>()
                 .HasOne(p => p.Supplier)
                 .WithMany(s => s.Products)

@@ -11,8 +11,9 @@ import { InventoryItemModel } from '../../../../core/models/features-models/inve
 import { finalize } from 'rxjs';
 import { getApiErrorMessage } from '../../../../core/helpers/api-error.helper';
 import { TransferInventoryModel } from '../../../../core/models/features-models/inventory/transfer/transfer-inventory.model';
+import { DatePipe } from '@angular/common';
 
-@Component({ imports: [ReactiveFormsModule, RouterLink], selector: 'app-transfer', styleUrl: './transfer.scss', templateUrl: './transfer.html' })
+@Component({ imports: [ReactiveFormsModule, RouterLink, DatePipe], selector: 'app-transfer', styleUrl: './transfer.scss', templateUrl: './transfer.html' })
 export class Transfer {
   private readonly fb = inject(FormBuilder);
   private readonly inventoryService = inject(InventoryService);

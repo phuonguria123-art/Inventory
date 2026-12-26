@@ -2,6 +2,7 @@ using Inventory.Application.Common.Models;
 using Inventory.Application.Inventory.Dto;
 using Inventory.Application.Inventory.Dto.Issue;
 using Inventory.Application.Inventory.Dto.Receive;
+using Inventory.Application.Inventory.Dto.Reservation;
 using Inventory.Application.Inventory.Dto.Transfer;
 using Inventory.Domain.Entities;
 using Inventory.Domain.Enums;
@@ -31,5 +32,6 @@ public interface IInventoryService
     Task<List<InventoryDto>> IssueAsync(IssueInventoryRequestDto request, Guid userId);
     Task<List<InventoryDto>> AdjustAsync(AdjustInventoryRequestDto request, Guid userId);
     Task TransferAsync(TransferInventoryRequestDto request, Guid userId);
-    Task<List<InventoryDto>> ReserveAsync(ReserveInventoryRequestDto request, Guid userId);
+    Task<CreateReservationResultDto> CreateReservationAsync(ReserveInventoryRequestDto request, Guid userId);
+    Task<InventoryDto> ReleaseReservationAsync(Guid reservationId, Guid userId);
 }

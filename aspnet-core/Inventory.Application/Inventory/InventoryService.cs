@@ -5,6 +5,7 @@ using Inventory.Application.Inventory.Dto;
 using Inventory.Application.Inventory.Dto.Adjust;
 using Inventory.Application.Inventory.Dto.Issue;
 using Inventory.Application.Inventory.Dto.Receive;
+using Inventory.Application.Inventory.Dto.Reservation;
 using Inventory.Application.Inventory.Dto.Transfer;
 using Inventory.Application.Products.DTOs;
 using Inventory.Domain.Entities;
@@ -187,21 +188,26 @@ ICacheService cacheService
                     if (destinationLot is null)
                     {
                         destinationLot = CreateTransferredInventoryItem(
-    sourceLot,
-    destinationInventory.Id,
-    lotRequest.Quantity,
-    lotRequest.DestinationLocation);
+                        sourceLot,
+                        destinationInventory.Id,
+                        lotRequest.Quantity,
+                        lotRequest.DestinationLocation);
                         await inventoryRepository.AddInventoryItemAsync(destinationLot);
                     }
                     else
                     {
-                        if (destinationLot.UnitCost != sourceLot.UnitCost ||
-    destinationLot.ManufactureDate != sourceLot.ManufactureDate ||
-    destinationLot.ExpiryDate != sourceLot.ExpiryDate)
+                        if (destinationLot.ManufactureDate != sourceLot.ManufactureDate || destinationLot.ExpiryDate != sourceLot.ExpiryDate)
                         {
-                            throw new ConflictException(
-                                $"Lô '{sourceLot.BatchNumber}' tại kho đích có thông tin không khớp với kho nguồn.");
+                            throw new ConflictException($"Lô '{sourceLot.BatchNumber}' tại kho đích có ngày sản xuất hoặc hạn sử dụng không khớp.");
                         }
+                        var newQuantity = checked(destinationLot.Quantity + lotRequest.Quantity);
+
+                        destinationLot.UnitCost =
+                            ((destinationLot.Quantity * destinationLot.UnitCost) +
+                             (lotRequest.Quantity * sourceLot.UnitCost))
+                            / newQuantity;
+
+                        destinationLot.Quantity = newQuantity;
                         destinationLot.Quantity = checked(
                             destinationLot.Quantity + lotRequest.Quantity);
                     }
@@ -322,22 +328,30 @@ ICacheService cacheService
                 throw new ValidationException("Mã sản phẩm là bắt buộc");
             if (product.Quantity <= 0)
                 throw new ValidationException("Số lượng phải lớn hơn 0.");
-            if (userId == Guid.Empty)
-                throw new ValidationException("Người thực hiện là bắt buộc.");
-
         }
-        if (!request.IsCancellation && request.ExpiresAt.HasValue && request.ExpiresAt.Value <= DateTime.UtcNow)
+        if (userId == Guid.Empty)
+            throw new ValidationException("Người thực hiện là bắt buộc.");
+        if (request.ExpiresAt.HasValue && request.ExpiresAt.Value <= DateTime.UtcNow)
             throw new ValidationException("Thời hạn giữ hàng phải lớn hơn thời điểm hiện tại.");
+
+        var duplicateProduct = request.Products
+            .GroupBy(product => product.ProductId)
+            .FirstOrDefault(group => group.Count() > 1);
+        if (duplicateProduct is not null)
+            throw new ValidationException("Mỗi sản phẩm chỉ được xuất hiện một lần trong yêu cầu giữ hàng.");
 
     }
 
-    public async Task<List<InventoryDto>> ReserveAsync(ReserveInventoryRequestDto request, Guid userId)
+    public async Task<CreateReservationResultDto> CreateReservationAsync(
+        ReserveInventoryRequestDto request,
+        Guid userId)
     {
         ArgumentNullException.ThrowIfNull(request);
         ValidateReservationRequest(request, userId);
-        var reference = NormalizeRequiredReference(request.Reference);
+        var code = CreateReservationCode();
+        var createdAt = DateTime.UtcNow;
+        var createdReservations = new List<ReservationItemDto>();
 
-        var updatedInventories = new List<InventoryBalance>();
         await inventoryRepository.ExecuteInTransactionAsync(async () =>
         {
             foreach (var product in request.Products)
@@ -346,50 +360,74 @@ ICacheService cacheService
                 var inventory = await inventoryRepository.GetByWarehouseAndProductAsync(request.WarehouseId, product.ProductId);
                 if (inventory is null)
                     throw new NotFoundException("Không tìm thấy tồn kho của sản phẩm tại kho này.");
+                if (inventory.AvailableQuantity < product.Quantity)
+                    throw new ConflictException("Số lượng khả dụng không đủ để giữ hàng.");
 
-                var activeReservation = await inventoryRepository.GetActiveReservationAsync(
-                    inventory.Id,
-                    reference);
-                if (request.IsCancellation)
+                var reservationId = Guid.NewGuid();
+                inventory.ReservedQuantity = checked(inventory.ReservedQuantity + product.Quantity);
+                await inventoryRepository.AddReservationAsync(new InventoryReservation
                 {
-                    if (activeReservation is null)
-                        throw new NotFoundException("Không tìm thấy lượt giữ hàng đang hoạt động.");
-                    if (activeReservation.Quantity != product.Quantity)
-                        throw new ConflictException("Số lượng hủy phải bằng số lượng đang được giữ.");
-                    if (inventory.ReservedQuantity < activeReservation.Quantity)
-                        throw new ConflictException("Dữ liệu số lượng giữ hàng không nhất quán.");
-
-                    inventory.ReservedQuantity -= activeReservation.Quantity;
-                    activeReservation.Status = InventoryReservationStatus.Released;
-                }
-                else
-                {
-                    if (activeReservation is not null)
-                        throw new ConflictException("Yêu cầu này đã giữ hàng trước đó.");
-                    if (inventory.AvailableQuantity < product.Quantity)
-                        throw new ConflictException("Số lượng khả dụng không đủ để giữ hàng.");
-
-                    inventory.ReservedQuantity = checked(inventory.ReservedQuantity + product.Quantity);
-                    await inventoryRepository.AddReservationAsync(new InventoryReservation
-                    {
-                        Id = Guid.NewGuid(),
-                        InventoryId = inventory.Id,
-                        Reference = reference,
-                        Quantity = product.Quantity,
-                        Status = InventoryReservationStatus.Active,
-                        CreatedByUserId = userId,
-                        CreatedAt = DateTime.UtcNow,
-                        ExpiresAt = request.ExpiresAt
-                    });
-                }
+                    Id = reservationId,
+                    InventoryId = inventory.Id,
+                    Reference = code,
+                    Quantity = product.Quantity,
+                    Status = InventoryReservationStatus.Active,
+                    CreatedByUserId = userId,
+                    CreatedAt = createdAt,
+                    ExpiresAt = request.ExpiresAt
+                });
                 inventory.LastUpdatedAt = DateTime.UtcNow;
-                updatedInventories.Add(inventory);
+                createdReservations.Add(new ReservationItemDto
+                {
+                    ReservationId = reservationId,
+                    WarehouseId = request.WarehouseId,
+                    ProductId = product.ProductId,
+                    Quantity = product.Quantity,
+                    Status = InventoryReservationStatus.Active
+                });
             }
 
         });
         await InvalidateInventoryAlertCacheAsync();
 
-        return updatedInventories.Select(MapToDto).ToList();
+        return new CreateReservationResultDto
+        {
+            Code = code,
+            CreatedAt = createdAt,
+            ExpiresAt = request.ExpiresAt,
+            Items = createdReservations
+        };
+    }
+
+    public async Task<InventoryDto> ReleaseReservationAsync(Guid reservationId, Guid userId)
+    {
+        if (reservationId == Guid.Empty)
+            throw new ValidationException("Mã reservation là bắt buộc.");
+        if (userId == Guid.Empty)
+            throw new ValidationException("Người thực hiện là bắt buộc.");
+
+        InventoryBalance? updatedInventory = null;
+        await inventoryRepository.ExecuteInTransactionAsync(async () =>
+        {
+            var reservation = await inventoryRepository.GetReservationByIdAsync(reservationId)
+                ?? throw new NotFoundException("Không tìm thấy lượt giữ hàng.");
+
+            if (reservation.Status != InventoryReservationStatus.Active)
+                throw new ConflictException("Lượt giữ hàng không còn ở trạng thái hoạt động.");
+
+            var inventory = reservation.Inventory;
+            if (inventory.ReservedQuantity < reservation.Quantity)
+                throw new ConflictException("Dữ liệu số lượng giữ hàng không nhất quán.");
+
+            inventory.ReservedQuantity -= reservation.Quantity;
+            inventory.LastUpdatedAt = DateTime.UtcNow;
+            reservation.Status = InventoryReservationStatus.Released;
+            updatedInventory = inventory;
+            await Task.CompletedTask;
+        });
+
+        await InvalidateInventoryAlertCacheAsync();
+        return MapToDto(updatedInventory!);
     }
 
 
@@ -506,12 +544,10 @@ ICacheService cacheService
         InventoryItem inventoryItem,
         ReceiveLotDto receiveLotDto)
     {
-        if (inventoryItem.UnitCost != receiveLotDto.UnitCost ||
-            inventoryItem.ManufactureDate != receiveLotDto.ManufactureDate ||
-            inventoryItem.ExpiryDate != receiveLotDto.ExpiryDate)
+        if (inventoryItem.ManufactureDate != receiveLotDto.ManufactureDate || inventoryItem.ExpiryDate != receiveLotDto.ExpiryDate)
         {
             throw new ConflictException(
-                $"Lô '{inventoryItem.BatchNumber}' đã tồn tại nhưng thông tin giá vốn, ngày sản xuất hoặc hạn sử dụng không khớp.");
+                $"Lô '{inventoryItem.BatchNumber}' đã tồn tại nhưng ngày sản xuất hoặc hạn sử dụng không khớp.");
         }
     }
 
@@ -902,17 +938,8 @@ ICacheService cacheService
             : reference.Trim();
     }
 
-    private static string NormalizeRequiredReference(string? reference)
-    {
-        if (string.IsNullOrWhiteSpace(reference))
-            throw new ValidationException("Mã tham chiếu giữ hàng là bắt buộc.");
-
-        var normalizedReference = reference.Trim();
-        if (normalizedReference.Length > 100)
-            throw new ValidationException("Mã tham chiếu không được vượt quá 100 ký tự.");
-
-        return normalizedReference;
-    }
+    private static string CreateReservationCode() =>
+        $"RSV-{DateTime.UtcNow:yyyyMMddHHmmss}-{Guid.NewGuid():N}"[..31].ToUpperInvariant();
 
     private static InventoryDto MapToDto(InventoryBalance inventory) => new()
     {
