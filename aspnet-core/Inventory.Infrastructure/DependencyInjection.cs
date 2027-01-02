@@ -45,6 +45,7 @@ namespace Inventory.Infrastructure
 
             services.AddScoped<IInventoryRepository, InventoryRepository>();
             services.AddScoped<IPurchaseOrderRepository, PurchaseOrderRepository>();
+            services.AddScoped<ISalesOrderRepository, SalesOrderRepository>();
             services.AddScoped<IIdempotencyRepository, IdempotencyRepository>();
             services.AddScoped<IUserRepository, UserRepository>();
             services.AddScoped<IProductRepository, ProductRepository>();

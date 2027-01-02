@@ -14,6 +14,11 @@ import { AdjustInventoryModel } from "../../../core/models/features-models/inven
 import { CreateReservationResultModel, ReservationInventoryModel } from "../../../core/models/features-models/inventory/reservation/reservation.model";
 import { InventoryMovementSummaryModel } from "../../../core/models/features-models/inventory/inventory-movement-summary.model";
 
+interface IssueLotSuggestion {
+    allocations: { batchNumber: string; quantity: number }[];
+    shortageQuantity: number;
+}
+
 @Injectable({
     providedIn: "root",
 })
@@ -107,6 +112,14 @@ export class InventoryService {
     ): Observable<InventoryItemModel[]> {
         return this.http.get<InventoryItemModel[]>(
             this.url(`${this.apiUrl}/warehouses/${warehouseId}/products/${productId}/lots`)
+        );
+    }
+
+    public suggestIssueLots(warehouseId: string, productId: string, requestedQuantity: number): Observable<IssueLotSuggestion> {
+        const params = new HttpParams().set('requestedQuantity', requestedQuantity);
+        return this.http.get<IssueLotSuggestion>(
+            this.url(`${this.apiUrl}/warehouses/${warehouseId}/products/${productId}/lots/issue-suggestion`),
+            { params }
         );
     }
 

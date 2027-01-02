@@ -36,6 +36,13 @@ public static class PermissionCodes
     public const string PurchaseOrderUpdate = "order.update";
     public const string PurchaseOrderCancel = "order.cancel";
 
+    public const string SalesOrderRead = "sales-order.read";
+    public const string SalesOrderCreate = "sales-order.create";
+    public const string SalesOrderUpdate = "sales-order.update";
+    public const string SalesOrderConfirm = "sales-order.confirm";
+    public const string SalesOrderCancel = "sales-order.cancel";
+    public const string SalesOrderComplete = "sales-order.complete";
+
     public static readonly IReadOnlyCollection<string> All =
    [
     ProductRead,
@@ -64,6 +71,13 @@ public static class PermissionCodes
     PurchaseOrderCancel,
     PurchaseOrderCreate,
     PurchaseOrderReceive,
+
+    SalesOrderRead,
+    SalesOrderCreate,
+    SalesOrderUpdate,
+    SalesOrderConfirm,
+    SalesOrderCancel,
+    SalesOrderComplete,
 
     UserRead,
     UserManage,

@@ -24,6 +24,8 @@ namespace Inventory.Infrastructure.Context
         public DbSet<Supplier> Suppliers { get; set; }
         public DbSet<PurchaseOrder> PurchaseOrders { get; set; }
         public DbSet<PurchaseOrderDetail> PurchaseOrdersDetails { get; set; }
+        public DbSet<SalesOrder> SalesOrders { get; set; }
+        public DbSet<SalesOrderDetail> SalesOrderDetails { get; set; }
         public DbSet<IdempotencyRecord> IdempotencyRecords { get; set; }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -186,6 +188,12 @@ namespace Inventory.Infrastructure.Context
                 .HasForeignKey(reservation => reservation.CreatedByUserId)
                 .OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<InventoryReservation>()
+                .HasOne(x => x.SalesOrderDetail)
+                .WithOne(x => x.InventoryReservation)
+                .HasForeignKey<InventoryReservation>(x => x.SalesOrderDetailId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<InventoryReservation>()
                 .ToTable(table =>
                 {
                     table.HasCheckConstraint(
@@ -199,10 +207,10 @@ namespace Inventory.Infrastructure.Context
                         "[ExpiresAt] IS NULL OR [ExpiresAt] > [CreatedAt]");
                 });
             modelBuilder.Entity<PurchaseOrder>()
-    .HasOne(x => x.Supplier)
-    .WithMany(x => x.PurchaseOrders)
-    .HasForeignKey(x => x.SupplierId)
-    .OnDelete(DeleteBehavior.Restrict);
+                .HasOne(x => x.Supplier)
+                .WithMany(x => x.PurchaseOrders)
+                .HasForeignKey(x => x.SupplierId)
+                .OnDelete(DeleteBehavior.Restrict);
 
             modelBuilder.Entity<PurchaseOrder>()
                 .HasOne(x => x.Warehouse)
@@ -237,8 +245,68 @@ namespace Inventory.Infrastructure.Context
             }
             );
             modelBuilder.Entity<PurchaseOrderDetail>()
-                    .Property(detail => detail.UnitPrice)
-                    .HasPrecision(18, 2);
+                .Property(detail => detail.UnitPrice)
+                .HasPrecision(18, 2);
+            modelBuilder.Entity<SalesOrder>()
+                .HasOne(x => x.Warehouse)
+                .WithMany(x => x.SalesOrders)
+                .HasForeignKey(x => x.WarehouseId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<SalesOrder>()
+                .HasOne(x => x.User)
+                .WithMany(x => x.SalesOrders)
+                .HasForeignKey(x => x.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+            modelBuilder.Entity<SalesOrder>()
+                .Property(x => x.Code)
+                .HasMaxLength(100)
+                .IsRequired();
+            modelBuilder.Entity<SalesOrder>()
+                .HasIndex(x => x.Code)
+                .IsUnique();
+            modelBuilder.Entity<SalesOrder>()
+              .Property(detail => detail.ShippingFee)
+              .HasPrecision(18, 2);
+            modelBuilder.Entity<SalesOrder>()
+              .Property(detail => detail.TotalPrice)
+              .HasPrecision(18, 2);
+            modelBuilder.Entity<SalesOrder>()
+            .ToTable(table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_SalesOrder_TotalPrice",
+                    "[TotalPrice] >= 0");
+                table.HasCheckConstraint(
+                   "CK_SalesOrder_ShippingFee",
+                   "[ShippingFee] >= 0");
+            }
+            );
+            modelBuilder.Entity<SalesOrderDetail>()
+                .Property(detail => detail.UnitPrice)
+                .HasPrecision(18, 2);
+            modelBuilder.Entity<SalesOrderDetail>()
+                .HasIndex(x => new
+                {
+                    x.SalesOrderId,
+                    x.ProductId
+                }).IsUnique();
+            modelBuilder.Entity<SalesOrderDetail>()
+                .ToTable(table =>
+                {
+                    table.HasCheckConstraint(
+                        "CK_SalesOrderDetail_Quantity",
+                        "[Quantity] > 0");
+                    table.HasCheckConstraint(
+                        "CK_SalesOrderDetail_UnitPrice",
+                        "[UnitPrice] >= 0");
+           
+                }
+                );
+            modelBuilder.Entity<SalesOrderDetail>()
+                .HasOne(detail => detail.Product)
+                .WithMany()
+                .HasForeignKey(detail => detail.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
             modelBuilder.Entity<IdempotencyRecord>()
                 .Property(x => x.Key)
                 .HasMaxLength(100);

@@ -2,9 +2,9 @@
 
 [![Inventory Management CI](https://github.com/phuonguria123-art/Inventory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/phuonguria123-art/Inventory/actions/workflows/ci.yml)
 
-Inventory Management System là ứng dụng quản lý kho được xây dựng bằng ASP.NET Core và Angular. Hệ thống hỗ trợ quản lý sản phẩm, nhà cung cấp, kho hàng, tồn kho theo lô và vòng đời đơn mua hàng.
+Inventory Management System là ứng dụng quản lý kho được xây dựng bằng ASP.NET Core và Angular. Hệ thống quản lý sản phẩm, nhà cung cấp, kho và tồn theo lô, từ nhận hàng theo Purchase Order đến giữ và xuất hàng theo Sales Order.
 
-Mục tiêu của dự án là mô phỏng các nghiệp vụ backend thường gặp trong hệ thống kho: nhập, xuất, chuyển kho, kiểm kê, giữ hàng, theo dõi lịch sử giao dịch và nhận hàng từ Purchase Order. Dự án tập trung nhiều hơn vào nghiệp vụ backend, tính nhất quán dữ liệu và phân quyền; Angular được sử dụng để hoàn thiện luồng sử dụng từ đầu đến cuối.
+Mục tiêu của dự án là mô phỏng các nghiệp vụ nhập, xuất, chuyển kho, kiểm kê, giữ hàng và theo dõi lịch sử giao dịch. Dự án tập trung vào nghiệp vụ backend, tính nhất quán dữ liệu và phân quyền, với Angular phục vụ thao tác từ đầu đến cuối.
 
 ## Tính năng chính
 
@@ -30,7 +30,7 @@ Mục tiêu của dự án là mô phỏng các nghiệp vụ backend thường 
 - Theo dõi tồn theo kho và sản phẩm.
 - Theo dõi chi tiết tồn theo từng lô hàng.
 - Nhập kho theo một hoặc nhiều sản phẩm, mỗi sản phẩm có nhiều lô.
-- Xuất kho theo đúng lô và số lượng khả dụng.
+- Xuất kho theo lô, có gợi ý FEFO và cho phép chỉnh số lượng từng lô trước khi xác nhận.
 - Chuyển hàng theo lô giữa hai kho.
 - Kiểm kê và điều chỉnh tồn theo số lượng thực tế.
 - Giữ và hủy giữ hàng theo mã tham chiếu.
@@ -49,6 +49,13 @@ Mục tiêu của dự án là mô phỏng các nghiệp vụ backend thường 
 - Nhận toàn bộ đơn theo từng sản phẩm và nhiều lô hàng.
 - Tự động nhập kho và ghi lịch sử giao dịch khi nhận hàng thành công.
 - Chống nhận lặp bằng `Idempotency-Key`; retry cùng thao tác không làm tăng tồn lần thứ hai.
+
+### Sales Order
+
+- Tạo và sửa đơn nháp, xem chi tiết và lọc danh sách đơn.
+- Xác nhận đơn để giữ hàng theo từng dòng tại kho xuất. Hủy đơn đã xác nhận sẽ giải phóng lượng giữ của đơn đó.
+- Chọn đơn đã xác nhận trên màn hình xuất kho để tự gợi ý lô theo FEFO (ưu tiên lô hết hạn sớm nhất). Người dùng có thể đổi lô và chỉnh số lượng từng lô trước khi xuất.
+- Xuất toàn bộ đơn trong một lần, cập nhật tồn, hoàn tất lượt giữ và ghi giao dịch theo mã đơn bán.
 
 ## Công nghệ sử dụng
 
@@ -199,7 +206,7 @@ Các quyết định backend chính của dự án:
 
 - **Transaction:** nhập, xuất, chuyển, kiểm kê, reservation và nhận Purchase Order cập nhật tồn tổng, tồn theo lô cùng lịch sử giao dịch trong một transaction.
 - **Invariant tồn kho:** `InventoryBalance.QuantityOnHand` phải bằng tổng `InventoryItem.Quantity` của các lô thuộc bản ghi tồn đó.
-- **Optimistic concurrency:** `InventoryBalance.RowVersion` phát hiện lost update; xung đột đồng thời được ánh xạ thành HTTP `409 Conflict` thay vì ghi đè âm thầm.
+- **Optimistic concurrency** dùng `InventoryBalance.RowVersion` để phát hiện xung đột cập nhật tồn và `SalesOrder.RowVersion` để phát hiện xung đột chuyển trạng thái đơn. API trả HTTP `409 Conflict` khi phát hiện xung đột.
 - **Idempotency:** thao tác nhận Purchase Order lưu operation record trong cùng transaction; unique constraint trên `(Key, Operation)` là lớp bảo vệ cuối cùng khi client gửi lại request.
 - **Global exception handling:** `IExceptionHandler` ánh xạ lỗi validation/not found/conflict/concurrency thành HTTP `400/404/409` và không trả chi tiết exception nội bộ cho lỗi `500`.
 - **Background processing:** hosted service xử lý reservation `Active` đã hết hạn theo từng batch, tôn trọng `CancellationToken` và không giải phóng cùng reservation hai lần.
@@ -215,9 +222,9 @@ Các quyết định backend chính của dự án:
 5. Hệ thống ghi `InventoryTransaction` cho nghiệp vụ nhập.
 6. Toàn bộ thay đổi được thực hiện trong cùng một transaction.
 
-### Xuất kho
+### Xuất kho thủ công
 
-1. Người dùng chọn kho, sản phẩm, lô và số lượng cần xuất.
+1. Người dùng chọn kho và sản phẩm, sau đó tự chọn lô hoặc nhập số lượng cần xuất để nhận gợi ý FEFO.
 2. Backend kiểm tra tồn khả dụng hoặc reservation tương ứng.
 3. Hệ thống trừ tồn của lô và cập nhật tồn tổng.
 4. Reservation được giải phóng khi xuất theo lượt giữ hợp lệ.
@@ -268,6 +275,18 @@ Frontend gửi một `Idempotency-Key` cho thao tác nhận hàng. Nếu request
 
 Phiên bản hiện tại nhận toàn bộ đơn trong một lần; nhận hàng nhiều đợt được để trong roadmap.
 
+### Xuất theo Sales Order
+
+```text
+Draft → Confirmed → Completed
+Draft / Confirmed → Cancelled
+```
+
+1. Khi xác nhận đơn, backend kiểm tra lượng hàng đủ điều kiện xuất tại kho của đơn và tạo một reservation cho từng dòng. Tồn vật lý chưa thay đổi ở bước này.
+2. Khi chọn đơn `Confirmed`, Angular tự gọi gợi ý FEFO cho từng dòng. Người dùng có thể đổi lô và chỉnh lượng xuất từng lô. Tổng lượng phân bổ của mỗi dòng phải bằng số lượng đã đặt.
+3. Khi xác nhận xuất, backend kiểm tra lại reservation, lô và số lượng. Trong cùng một transaction, hệ thống trừ tồn tổng và tồn lô, giảm lượng giữ, chuyển reservation sang `Fulfilled`, ghi giao dịch `Issue` với mã đơn làm `Reference` và chuyển đơn sang `Completed`.
+4. Khi hủy đơn `Confirmed`, hệ thống giải phóng lượng giữ của đơn và chuyển đơn sang `Cancelled`. Tồn vật lý giữ nguyên.
+
 ## Cache Redis
 
 Dự án áp dụng Cache-Aside Pattern có phạm vi cho hai truy vấn cảnh báo `low-stock` và `excess-stock`:
@@ -298,7 +317,9 @@ purchase-order.read
 purchase-order.receive
 ```
 
-Sau khi đăng nhập, Angular tải profile chứa role và permission trước khi điều hướng vào ứng dụng. Permission phía frontend chỉ dùng để điều khiển route/menu; API vẫn là nơi quyết định quyền truy cập cuối cùng.
+Sau khi đăng nhập, Angular tải profile chứa role và permission để điều khiển route, menu và nút thao tác. API kiểm tra quyền cho từng request.
+
+Sales Order có sáu quyền riêng gồm `sales-order.read`, `sales-order.create`, `sales-order.update`, `sales-order.confirm`, `sales-order.cancel` và `sales-order.complete`. Gợi ý lô và xác nhận xuất theo đơn yêu cầu cả `sales-order.complete` và `inventory.issue`.
 
 ## Yêu cầu môi trường
 
@@ -475,18 +496,25 @@ Swagger mô tả chi tiết request và response. Các nhóm controller chính:
 - `Permissions`
 - `Inventory`
 - `PurchaseOrders`
+- `SalesOrders`
 
 Đối với API được bảo vệ, đăng nhập để lấy access token rồi sử dụng nút **Authorize** trong Swagger với JWT bearer token.
 
 ## Kiểm thử
 
-Backend có integration test cho authentication, nghiệp vụ kho và vòng đời Purchase Order:
+Backend có integration test cho authentication, nghiệp vụ kho, Purchase Order và Sales Order.
 
 ```cmd
 dotnet test aspnet-core\Inventory.Api.Tests\Inventory.Api.Tests.csproj
 ```
 
 Các integration test sử dụng xUnit và `WebApplicationFactory`. Nhóm test cơ bản dùng EF Core InMemory; nhóm relational dùng SQL Server thật, chạy migration và dùng Respawn để làm sạch dữ liệu giữa các test. Phạm vi relational test trọng tâm gồm authorization `401/403/thành công`, rollback khi nhận Purchase Order thất bại, idempotency khi hai request dùng cùng key, optimistic concurrency bằng `RowVersion`, cùng invariant tồn tổng bằng tổng tồn theo lô sau nhận PO và xuất kho.
+
+Nhóm `SalesOrderRelationalTests` kiểm tra xác nhận thiếu hàng, hủy và gọi lại thao tác hủy, rollback khi chọn lô không hợp lệ, xuất thành công sau khi chỉnh phân bổ lô, phân quyền và xung đột đồng thời ở cả `InventoryBalance.RowVersion` và `SalesOrder.RowVersion`. Để chạy riêng nhóm này với cấu hình SQL Server dành cho test, dùng lệnh sau.
+
+```cmd
+dotnet test aspnet-core\Inventory.Api.Tests\Inventory.Api.Tests.csproj --filter "FullyQualifiedName~SalesOrderRelationalTests"
+```
 
 Trong GitHub Actions, backend job khởi động SQL Server service container và truyền connection string test bằng environment variable lấy từ GitHub Secret. Vì vậy các kiểm tra phụ thuộc transaction, foreign key, unique constraint và `RowVersion` cũng được chạy tự động trên CI thay vì chỉ chạy tại máy local.
 
@@ -501,11 +529,12 @@ Frontend unit test đang được hoàn thiện và chưa được coi là tiêu
 
 ## Trạng thái dự án
 
-Luồng chính từ quản lý danh mục, xác thực/phân quyền, hoạt động kho đến tạo và nhận Purchase Order đã được triển khai ở cả backend và Angular. Báo cáo biến động tồn, cấu hình ngưỡng cảnh báo, optimistic concurrency, idempotency, background worker và Redis cache-aside cũng đã có luồng sử dụng cơ bản. Dự án đã được container hóa bằng Docker/Docker Compose, có GitHub Actions CI và phát hành image API/frontend lên GHCR.
+Luồng chính từ nhận Purchase Order nhiều lô đến xác nhận, giữ hàng và xuất theo Sales Order đã được triển khai ở backend và Angular. Luồng xuất theo đơn có gợi ý FEFO và cho phép đổi lô trước khi hoàn tất. Dự án có GitHub Actions CI và phát hành image API/frontend lên GHCR.
 
 Các phần đang tiếp tục hoàn thiện:
 
 - Smoke test toàn bộ luồng chính trên SQL Server từ database sạch.
+- Smoke test trên Angular cho các ca Sales Order thiếu hàng khi xác nhận, hủy đơn đã giữ, xuất thất bại và hiển thị nút thao tác theo trạng thái đơn.
 - Có thể mở rộng relational test cho chuyển kho và reservation khi phát hiện thêm rủi ro; không đặt mục tiêu coverage 100% cho phiên bản portfolio.
 - Bổ sung frontend unit test cho auth, guard và interceptor sau khi các luồng backend chính ổn định.
 - Bổ sung ảnh minh họa và dữ liệu demo phục vụ portfolio.
@@ -518,7 +547,6 @@ Tiến độ chi tiết được theo dõi tại [`PROJECT_TASKS.md`](PROJECT_TA
 
 - Mở rộng relational test cho chuyển kho, reservation và database constraint khi có lỗi hoặc rủi ro thực tế cần bảo vệ.
 - Mở rộng invariant test cho chuyển kho/kiểm kê nếu các luồng này tiếp tục thay đổi; hai luồng nhận PO và xuất kho đã được kiểm tra trên SQL Server.
-- Hoàn thiện Sales Order để tạo luồng outbound `xác nhận → reservation → xuất theo lô → hoàn tất/hủy`.
 - Nhận Purchase Order nhiều đợt.
 - Báo cáo giá trị tồn theo kho, hàng chậm luân chuyển và cảnh báo hạn sử dụng nâng cao.
 - Bổ sung CD và deployment public khi có nhu cầu demo bằng URL, sau khi lựa chọn được môi trường triển khai và chiến lược rollback phù hợp.

@@ -140,9 +140,18 @@ namespace Inventory.Infrastructure.Repositories
             return await _context.InventoryReservations.FirstOrDefaultAsync(reservation =>
                 reservation.InventoryId == inventoryId &&
                 reservation.Reference == reference &&
+                reservation.SalesOrderDetailId == null &&
                 reservation.Status == InventoryReservationStatus.Active);
         }
-
+        public async Task<InventoryReservation?> GetActiveReservationBySaleOrderDetailIdAsync(Guid SaleOrderDetailId, string reference)
+        {
+            return await _context.InventoryReservations
+                .Include(reservation => reservation.Inventory)
+                .FirstOrDefaultAsync(reservation =>
+                    reservation.SalesOrderDetailId == SaleOrderDetailId &&
+                    reservation.Reference == reference &&
+                    reservation.Status == InventoryReservationStatus.Active);
+        }
         public async Task<InventoryReservation?> GetReservationByIdAsync(Guid reservationId)
         {
             return await _context.InventoryReservations
@@ -276,13 +285,13 @@ namespace Inventory.Infrastructure.Repositories
                     x.TransactionType == InventoryTransactionType.Issue ||
                     x.TransactionType == InventoryTransactionType.Receipt);
 
-            return await query.GroupBy(x =>new {x.TransactionDate.Year, x.TransactionDate.Month}).Select(group => new InventoryMovementMonthlyResult
+            return await query.GroupBy(x => new { x.TransactionDate.Year, x.TransactionDate.Month }).Select(group => new InventoryMovementMonthlyResult
             {
                 Month = group.Key.Month,
                 Year = group.Key.Year,
-                TotalStockIn = group.Where(x => x.TransactionType == InventoryTransactionType.Receipt).Sum(x =>x.Quantity),
+                TotalStockIn = group.Where(x => x.TransactionType == InventoryTransactionType.Receipt).Sum(x => x.Quantity),
                 TotalStockOut = group.Where(x => x.TransactionType == InventoryTransactionType.Issue).Sum(x => x.Quantity)
-            }).OrderBy(x => x.Year).ThenBy(x =>  x.Month)
+            }).OrderBy(x => x.Year).ThenBy(x => x.Month)
                 .ToListAsync(cancellationToken);
         }
     }

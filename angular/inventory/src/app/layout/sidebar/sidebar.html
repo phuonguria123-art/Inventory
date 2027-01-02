@@ -87,6 +87,14 @@
         <span>Đơn mua hàng</span>
         <!-- <span class="navigation__badge">3</span> -->
       </a>}
+      @if (hasPermission('sales-order.read')) {
+        <a class="navigation__item" routerLink="/sales-orders" routerLinkActive="navigation__item--active">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 4h14v16H5zM8 8h8m-8 4h8m-8 4h5" />
+          </svg>
+          <span>Đơn bán hàng</span>
+        </a>
+      }
     </div>
   </nav>
 
