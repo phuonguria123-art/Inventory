@@ -58,6 +58,12 @@ internal static class AuthorizationSeedData
             PermissionCodes.PurchaseOrderReceive,
             PermissionCodes.PurchaseOrderUpdate,
             PermissionCodes.PurchaseOrderCancel,
+            PermissionCodes.SalesOrderRead,
+            PermissionCodes.SalesOrderCreate,
+            PermissionCodes.SalesOrderUpdate,
+            PermissionCodes.SalesOrderConfirm,
+            PermissionCodes.SalesOrderCancel,
+            PermissionCodes.SalesOrderComplete,
         };
 
         var staffPermissionCodes = new HashSet<string>
@@ -71,6 +77,12 @@ internal static class AuthorizationSeedData
             PermissionCodes.InventoryTransfer,
             PermissionCodes.PurchaseOrderRead,
             PermissionCodes.PurchaseOrderUpdate,
+            PermissionCodes.SalesOrderRead,
+            PermissionCodes.SalesOrderCreate,
+            PermissionCodes.SalesOrderUpdate,
+            PermissionCodes.SalesOrderConfirm,
+            PermissionCodes.SalesOrderCancel,
+            PermissionCodes.SalesOrderComplete,
         };
 
         var rolePermissions = permissions
@@ -134,7 +146,13 @@ internal static class AuthorizationSeedData
             CreatePermission(25, PermissionCodes.RoleRead, "Xem vai trò"),
             CreatePermission(26, PermissionCodes.RoleManage, "Quản lý vai trò và phân quyền"),
             CreatePermission(27, PermissionCodes.PermissionRead, "Xem danh mục quyền"),
-            CreatePermission(28, PermissionCodes.AuditRead, "Xem lịch sử kiểm toán")
+            CreatePermission(28, PermissionCodes.AuditRead, "Xem lịch sử kiểm toán"),
+            CreatePermission(29, PermissionCodes.SalesOrderRead, "Xem đơn bán hàng"),
+            CreatePermission(30, PermissionCodes.SalesOrderCreate, "Tạo đơn bán hàng"),
+            CreatePermission(31, PermissionCodes.SalesOrderUpdate, "Cập nhật đơn bán hàng"),
+            CreatePermission(32, PermissionCodes.SalesOrderConfirm, "Xác nhận và giữ hàng cho đơn bán"),
+            CreatePermission(33, PermissionCodes.SalesOrderCancel, "Hủy đơn bán hàng"),
+            CreatePermission(34, PermissionCodes.SalesOrderComplete, "Xuất hàng và hoàn tất đơn bán")
         ];
     }
 

@@ -21,6 +21,8 @@ import { PurchaseOrderForm } from './purchase-order/components/purchase-order-fo
 import { PurchaseOrderReceive } from './purchase-order/components/purchase-order-receive/purchase-order-receive';
 import { InventoryMovementReport } from './inventory/inventory-movement-report/inventory-movement-report';
 import { UserManagement } from './user-management/user-management';
+import { SalesOrderList } from './sales-order/sales-order-list';
+import { SalesOrderPage } from './sales-order/sales-order-page';
 
 const routes: Routes = [
   {
@@ -184,6 +186,31 @@ const routes: Routes = [
     canActivate: [PermissionGuard],
     data: { requiredPolicy: 'order.receive' }
 
+  },
+  {
+    path: 'sales-orders',
+    component: SalesOrderList,
+    canActivate: [PermissionGuard],
+    data: { requiredPolicy: 'sales-order.read' },
+    pathMatch: 'full',
+  },
+  {
+    path: 'sales-orders/create',
+    component: SalesOrderPage,
+    canActivate: [PermissionGuard],
+    data: { mode: 'create', requiredPolicy: 'sales-order.read && sales-order.create' },
+  },
+  {
+    path: 'sales-orders/:id/edit',
+    component: SalesOrderPage,
+    canActivate: [PermissionGuard],
+    data: { mode: 'edit', requiredPolicy: 'sales-order.read && sales-order.update' },
+  },
+  {
+    path: 'sales-orders/:id',
+    component: SalesOrderPage,
+    canActivate: [PermissionGuard],
+    data: { mode: 'detail', requiredPolicy: 'sales-order.read' },
   },
   {
     path: 'users',

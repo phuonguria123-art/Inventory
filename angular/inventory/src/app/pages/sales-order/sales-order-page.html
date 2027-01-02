@@ -1,0 +1,140 @@
+<section class="operation-page">
+  <header>
+    <div>
+      <a routerLink="/sales-orders">← Danh sách đơn bán hàng</a>
+      <h2>{{ mode === 'create' ? 'Tạo đơn bán hàng' : mode === 'edit' ? 'Cập nhật đơn bán hàng' : 'Chi tiết đơn bán hàng' }}</h2>
+      <p>Quản lý sản phẩm, giữ hàng và xuất kho theo đơn bán.</p>
+    </div>
+    @if (order(); as current) {
+      <div class="header-side">
+        <span class="order-code">{{ current.code }}</span>
+        <span class="order-status status-{{ current.status }}">{{ statusLabel(current.status) }}</span>
+        @if (mode === 'detail' && !pendingAction()) {
+          @if (current.status === status.Draft && hasPermission('sales-order.update')) {
+            <a class="header-action" [routerLink]="['/sales-orders', current.id, 'edit']">Cập nhật đơn</a>
+          }
+          @if (current.status === status.Draft && hasPermission('sales-order.confirm')) {
+            <button type="button" (click)="pendingAction.set('confirm')">Xác nhận giữ hàng</button>
+          }
+          @if (current.status === status.Confirmed && canIssue()) {
+            <a class="header-action" routerLink="/inventory/issue"
+              [queryParams]="{ salesOrderId: current.id, warehouseId: current.warehouseId }">Xuất hàng</a>
+          }
+          @if ((current.status === status.Draft || current.status === status.Confirmed) && hasPermission('sales-order.cancel')) {
+            <button type="button" class="cancel-order" (click)="pendingAction.set('cancel')">Hủy đơn</button>
+          }
+        }
+      </div>
+    }
+  </header>
+
+  @if (loading()) {
+    <div class="loading" role="status">Đang tải thông tin đơn bán hàng…</div>
+  } @else if (error()) {
+    <div class="loading field-error" role="alert">{{ error() }}</div>
+  } @else if (mode === 'detail') {
+    @if (order(); as current) {
+      <div class="card info-grid">
+        <label><span>Khách hàng</span><input [value]="current.customerName" readonly></label>
+        <label><span>Kho xuất</span><input [value]="current.warehouseName" readonly></label>
+        <label><span>Ngày tạo</span><input [value]="(current.createdAt | date:'dd/MM/yyyy HH:mm') ?? ''" readonly></label>
+        <label><span>Phí vận chuyển</span><input [value]="(current.shippingFee | currency:'VND':'symbol':'1.0-2') ?? ''" readonly></label>
+      </div>
+      <div class="items-header">
+        <div><h3>Danh sách sản phẩm</h3><p>Số lượng và đơn giá đã lưu trên đơn.</p></div>
+      </div>
+      <div class="items">
+        @for (line of current.lines; track line.id; let index = $index) {
+          <article class="card item">
+            <div class="item-title"><strong>Dòng sản phẩm {{ index + 1 }}</strong></div>
+            <div class="product-grid">
+              <label><span>Sản phẩm</span><input [value]="line.productName" readonly></label>
+              <label><span>Số lượng</span><input [value]="line.quantity" readonly></label>
+              <label><span>Đơn giá</span><input [value]="(line.unitPrice | currency:'VND':'symbol':'1.0-2') ?? ''" readonly></label>
+              <label><span>Thành tiền</span><output>{{ (line.quantity * line.unitPrice) | currency:'VND':'symbol':'1.0-2' }}</output></label>
+              <label class="note"><span>Ghi chú</span><textarea rows="2" [value]="line.note || ''" readonly></textarea></label>
+            </div>
+          </article>
+        }
+      </div>
+      <section class="summary">
+        <div><span>Tạm tính</span><strong>{{ (current.totalPrice - current.shippingFee) | currency:'VND':'symbol':'1.0-2' }}</strong></div>
+        <div><span>Phí vận chuyển</span><strong>{{ current.shippingFee | currency:'VND':'symbol':'1.0-2' }}</strong></div>
+        <div class="grand"><span>Tổng cộng</span><strong>{{ current.totalPrice | currency:'VND':'symbol':'1.0-2' }}</strong></div>
+      </section>
+      @if (pendingAction(); as action) {
+        <div class="card confirmation">
+          <p>{{ action === 'confirm' ? 'Xác nhận đơn và giữ hàng cho tất cả sản phẩm?' : 'Bạn có chắc muốn hủy đơn bán này?' }}</p>
+          <div class="header-side">
+            <button type="button" class="secondary" [disabled]="busy()" (click)="pendingAction.set(null)">Quay lại</button>
+            <button type="button" [class.cancel-order]="action === 'cancel'" [disabled]="busy()" (click)="applyAction()">
+              {{ busy() ? 'Đang xử lý…' : action === 'confirm' ? 'Xác nhận giữ hàng' : 'Hủy đơn' }}
+            </button>
+          </div>
+        </div>
+      }
+      <footer><a routerLink="/sales-orders">Quay lại</a></footer>
+    }
+  } @else if (mode === 'create' || order()?.status === status.Draft) {
+    <form [formGroup]="form" (ngSubmit)="save()">
+      <fieldset [disabled]="busy()">
+        <div class="card info-grid">
+          <label><span>Khách hàng <b>*</b></span><input formControlName="customerName"></label>
+          <label>
+            <span>Kho xuất <b>*</b></span>
+            <select formControlName="warehouseId">
+              <option value="">Chọn kho xuất</option>
+              @for (warehouse of warehouseOptions(); track warehouse.id) {
+                <option [value]="warehouse.id">{{ warehouse.code }} - {{ warehouse.name }}</option>
+              }
+            </select>
+          </label>
+          <label><span>Phí vận chuyển</span><input type="number" min="0" step="0.01" formControlName="shippingFee"></label>
+        </div>
+        <div class="items-header">
+          <div><h3>Danh sách sản phẩm</h3><p>Đơn giá và số lượng được dùng để tính tổng giá trị đơn.</p></div>
+          <button type="button" (click)="addLine()">+ Thêm sản phẩm</button>
+        </div>
+        <div class="items" formArrayName="lines">
+          @for (line of lines.controls; track line; let index = $index) {
+            <article class="card item" [formGroupName]="index">
+              <div class="item-title">
+                <strong>Dòng sản phẩm {{ index + 1 }}</strong>
+                @if (lines.length > 1) { <button class="danger" type="button" (click)="removeLine(index)">Xóa</button> }
+              </div>
+              <div class="product-grid">
+                <label>
+                  <span>Sản phẩm <b>*</b></span>
+                  <select formControlName="productId">
+                    <option value="">Chọn sản phẩm</option>
+                    @for (product of productOptions(); track product.id) {
+                      <option [value]="product.id">{{ product.code }} - {{ product.name }}</option>
+                    }
+                  </select>
+                  @if (isDuplicateProduct(index)) { <small class="field-error">Sản phẩm đã có trong đơn.</small> }
+                </label>
+                <label><span>Số lượng <b>*</b></span><input type="number" min="1" step="1" formControlName="quantity"></label>
+                <label><span>Đơn giá <b>*</b></span><input type="number" min="0" step="0.01" formControlName="unitPrice"></label>
+                <label><span>Thành tiền</span><output>{{ (line.controls.quantity.value * line.controls.unitPrice.value) | currency:'VND':'symbol':'1.0-2' }}</output></label>
+                <label class="note"><span>Ghi chú</span><textarea rows="2" formControlName="note"></textarea></label>
+              </div>
+              @if ((line.controls.quantity.invalid && line.controls.quantity.touched) ||
+                   (line.controls.unitPrice.invalid && line.controls.unitPrice.touched)) {
+                <small class="field-error">Số lượng phải là số nguyên dương và đơn giá phải từ 0 trở lên.</small>
+              }
+            </article>
+          }
+        </div>
+        <section class="summary">
+          <div><span>Tạm tính</span><strong>{{ (estimatedTotal() - (form.controls.shippingFee.value || 0)) | currency:'VND':'symbol':'1.0-2' }}</strong></div>
+          <div><span>Phí vận chuyển</span><strong>{{ (form.controls.shippingFee.value || 0) | currency:'VND':'symbol':'1.0-2' }}</strong></div>
+          <div class="grand"><span>Tổng cộng</span><strong>{{ estimatedTotal() | currency:'VND':'symbol':'1.0-2' }}</strong></div>
+        </section>
+        <footer>
+          <a [routerLink]="order() ? ['/sales-orders', order()?.id] : ['/sales-orders']">Hủy thao tác</a>
+          <button type="submit" [disabled]="busy()">{{ busy() ? 'Đang xử lý…' : mode === 'edit' ? 'Lưu thay đổi' : 'Tạo đơn nháp' }}</button>
+        </footer>
+      </fieldset>
+    </form>
+  }
+</section>

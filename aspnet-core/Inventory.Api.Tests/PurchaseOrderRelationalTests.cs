@@ -160,10 +160,10 @@ namespace Inventory.Api.Tests
             Assert.Equal(2, transactionCount);
 
             var items = await context.InventoryItems
-    .Where(item =>
-        item.InventoryId == inventoryFirtProduct.Id ||
-        item.InventoryId == inventorySecondProduct.Id)
-    .ToListAsync();
+                        .Where(item =>
+                            item.InventoryId == inventoryFirtProduct.Id ||
+                            item.InventoryId == inventorySecondProduct.Id)
+                        .ToListAsync();
 
             Assert.Equal(2, items.Count);
             Assert.Contains(items, item =>
@@ -284,20 +284,20 @@ namespace Inventory.Api.Tests
             firstProductDetail.Lots =
             [
                 new ReceivePurchaseOrderLotDto
-        {
-            BatchNumber = $"INVARIANT-A-{data.Suffix}",
-            ReceivedQuantity = 2,
-            UnitCost = 9m,
-            Location = "A-01"
-        },
-        new ReceivePurchaseOrderLotDto
-        {
-            BatchNumber = $"INVARIANT-B-{data.Suffix}",
-            ReceivedQuantity = 3,
-            UnitCost = 9m,
-            Location = "A-02"
-        }
-            ];
+                {
+                    BatchNumber = $"INVARIANT-A-{data.Suffix}",
+                    ReceivedQuantity = 2,
+                    UnitCost = 9m,
+                    Location = "A-01"
+                },
+                new ReceivePurchaseOrderLotDto
+                {
+                    BatchNumber = $"INVARIANT-B-{data.Suffix}",
+                    ReceivedQuantity = 3,
+                    UnitCost = 9m,
+                    Location = "A-02"
+                }
+             ];
 
             var idempotencyKey = Guid.NewGuid().ToString();
 

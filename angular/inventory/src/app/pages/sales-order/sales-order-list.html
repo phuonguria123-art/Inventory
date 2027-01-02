@@ -1,0 +1,86 @@
+<section class="page">
+  <header class="page-header">
+    <div>
+      <span>Đơn bán hàng</span>
+      <h2>Sales Order</h2>
+      <p>Theo dõi đơn bán, kho xuất và trạng thái giao hàng.</p>
+    </div>
+    @if (hasPermission('sales-order.create')) {
+      <a class="primary" routerLink="/sales-orders/create">+ Tạo đơn bán hàng</a>
+    }
+  </header>
+
+  <form class="filters" (ngSubmit)="applyFilters()">
+    <label>
+      <span>Trạng thái</span>
+      <select name="status" [(ngModel)]="statusFilter">
+        <option value="">Tất cả trạng thái</option>
+        @for (option of statuses; track option.value) {
+          <option [value]="option.value">{{ option.label }}</option>
+        }
+      </select>
+    </label>
+    <label>
+      <span>Kho xuất</span>
+      <select name="warehouse" [(ngModel)]="warehouseFilter">
+        <option value="">Tất cả kho</option>
+        @for (option of warehouseOptions(); track option.id) {
+          <option [value]="option.id">{{ option.code }} — {{ option.name }}</option>
+        }
+      </select>
+    </label>
+    <div class="filter-actions">
+      <button type="button" (click)="clearFilters()">Đặt lại</button>
+      <button class="primary" type="submit">Lọc</button>
+    </div>
+  </form>
+
+  <div class="card" [attr.aria-busy]="loading()">
+    @if (loading()) {
+      <div class="status" role="status">Đang tải dữ liệu…</div>
+    } @else if (error()) {
+      <div class="status">
+        <p class="error" role="alert">{{ error() }}</p>
+        <button type="button" (click)="loadPage(1)">Thử lại</button>
+      </div>
+    } @else {
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Mã đơn</th><th>Khách hàng</th><th>Kho xuất</th><th>Ngày tạo</th><th>Trạng thái</th><th>Tổng tiền</th><th>Thao tác</th></tr>
+          </thead>
+          <tbody>
+            @for (order of rows(); track order.id) {
+              <tr>
+                <td><strong>{{ order.code }}</strong></td>
+                <td>{{ order.customerName }}</td>
+                <td>{{ order.warehouseName }}</td>
+                <td><strong>{{ order.createdAt | date:'dd/MM/yyyy' }}</strong></td>
+                <td><span class="status-badge status-{{ order.status }}">{{ statusLabel(order.status) }}</span></td>
+                <td><strong>{{ order.totalPrice | currency:'VND':'symbol':'1.0-2' }}</strong></td>
+                <td>
+                  <div class="row-actions">
+                    <a [routerLink]="['/sales-orders', order.id]">Xem</a>
+                    @if (order.status === draft && hasPermission('sales-order.update')) {
+                      <a class="edit" [routerLink]="['/sales-orders', order.id, 'edit']">Cập nhật</a>
+                    }
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="7" class="empty">Chưa có đơn bán hàng phù hợp.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <footer class="pagination">
+        <span>{{ totalCount() }} bản ghi</span>
+        <div>
+          <button type="button" [disabled]="page() <= 1" (click)="loadPage(page() - 1)">Trước</button>
+          <strong>{{ page() }} / {{ totalPages() || 1 }}</strong>
+          <button type="button" [disabled]="page() >= totalPages()" (click)="loadPage(page() + 1)">Sau</button>
+        </div>
+      </footer>
+    }
+  </div>
+</section>

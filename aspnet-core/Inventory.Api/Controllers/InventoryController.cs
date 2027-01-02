@@ -5,6 +5,7 @@ using Inventory.Application.Inventory.Dto.Issue;
 using Inventory.Application.Inventory.Dto.Receive;
 using Inventory.Application.Inventory.Dto.Reservation;
 using Inventory.Application.Inventory.Dto.Transfer;
+using Inventory.Domain.Entities;
 using Inventory.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -81,6 +82,14 @@ public sealed class InventoryController(IInventoryService inventoryService) : Co
             return Unauthorized();
 
         return Ok(await inventoryService.ReceiveAsync(request, userId));
+    }
+
+    [Authorize(Policy = PermissionCodes.InventoryIssue)]
+    [HttpGet("warehouses/{warehouseId:guid}/products/{productId:guid}/lots/issue-suggestion")]
+    public async Task<ActionResult<IssueLotSuggestionDto>> SuggestIssueLotsAsync(
+        Guid warehouseId, Guid productId, [FromQuery] int requestedQuantity)
+    {
+        return Ok(await inventoryService.SuggestIssueLotsAsync(warehouseId, productId, requestedQuantity));
     }
 
     [Authorize(Policy = PermissionCodes.InventoryIssue)]

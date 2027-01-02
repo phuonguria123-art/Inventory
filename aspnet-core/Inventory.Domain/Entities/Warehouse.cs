@@ -18,5 +18,6 @@ namespace Inventory.Domain.Entities
         public bool IsMain { get; set; }
         public bool IsDeleted { get; set; }
         public ICollection<PurchaseOrder> PurchaseOrders { get; set; } = [];
+        public ICollection<SalesOrder> SalesOrders { get; set; } = [];
     }
 }

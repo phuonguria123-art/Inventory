@@ -63,6 +63,11 @@ namespace Inventory.Api.Tests
                     reloadOnChange: false);
 
                 config.AddEnvironmentVariables();
+                config.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    // Migration chạy sau khi host khởi động. Các test tự tạo tài khoản cần dùng.
+                    ["SeedAdmin:Enabled"] = "false"
+                });
             });
 
             builder.ConfigureServices((context, services) =>

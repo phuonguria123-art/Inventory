@@ -23,6 +23,7 @@ public interface IInventoryService
         string? sortBy,
         bool sortDescending);
     Task<List<InventoryItemDto>> GetLotsById(Guid warehouseId, Guid productId);
+    Task<IssueLotSuggestionDto> SuggestIssueLotsAsync(Guid warehouseId, Guid productId, int requestedQuantity);
     Task<PagedResult<InventoryTransactionDto>> GetTransactionsAsync(int pageSize, int pageNumber, Guid? warehouseId, Guid? productId, InventoryTransactionType? transactionType, Guid? createdByUserId, string? reference);
     Task<InventoryMovementSummaryDto> GetMovementByMonthById(Guid productId, DateTime startDate, DateTime endDate, CancellationToken cancellationToken = default);
     Task<List<InventoryDto>> GetLowStockAsync(CancellationToken cancellationToken = default);
@@ -30,8 +31,10 @@ public interface IInventoryService
     Task UpdateStockLevelsAsync(Guid inventoryId, UpdateStockLevelsRequest request);
     Task<List<InventoryDto>> ReceiveAsync(ReceiveInventoryRequestDto request, Guid userId);
     Task<List<InventoryDto>> IssueAsync(IssueInventoryRequestDto request, Guid userId);
+    Task IssueSalesOrderAsync(IssueInventoryRequestDto request, IReadOnlyDictionary<Guid, Guid> detailIdsByProduct, Guid userId);
     Task<List<InventoryDto>> AdjustAsync(AdjustInventoryRequestDto request, Guid userId);
     Task TransferAsync(TransferInventoryRequestDto request, Guid userId);
     Task<CreateReservationResultDto> CreateReservationAsync(ReserveInventoryRequestDto request, Guid userId);
     Task<InventoryDto> ReleaseReservationAsync(Guid reservationId, Guid userId);
+    Task InvalidateInventoryAlertCacheAsync(CancellationToken cancellationToken = default);
 }
